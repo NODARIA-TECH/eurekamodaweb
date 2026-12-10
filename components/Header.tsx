@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { NAV } from '@/lib/data';
 import { useCart } from './Cart';
+import { Guirnalda, Acebo } from './Navidad';
 
 export default function Header() {
   const { count } = useCart();
@@ -30,6 +31,7 @@ export default function Header() {
           </div>
           <Link className="brand" href="/" aria-label="EUREKA — ir al inicio">
             <img src="/eureka-logo.png" alt="EUREKA — tu tienda de moda" />
+            <Acebo />
           </Link>
           <div className="nr">
             <Link className="gicon" aria-label="Cuenta" href="/cuenta">
@@ -50,6 +52,7 @@ export default function Header() {
           </nav>
         </div>
       </div>
+      <Guirnalda />
     </header>
   );
 }

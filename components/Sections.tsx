@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AbetosPie } from './Navidad';
 import { Fragment } from 'react';
 import { productImg, productPath } from '@/lib/data';
 import { money } from '@/lib/money';
@@ -171,6 +172,7 @@ export function Footer({ social }: { social?: SiteContent['social'] } = {}) {
   const redes = ([['Instagram', social?.instagram], ['TikTok', social?.tiktok], ['Facebook', social?.facebook], ['Pinterest', social?.pinterest], ['WhatsApp', social?.whatsapp]] as const).filter(([, u]) => !!u) as [string, string][];
   return (
     <>
+      <AbetosPie />
       <footer className="foot">
         <div className="wrap">
           <div className="top"><img src="/eureka-logo.png" alt="EUREKA" /><div className="script">estilo con buena vibra</div></div>

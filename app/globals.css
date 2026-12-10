@@ -1123,3 +1123,29 @@ a.cg{display:block}
   .clubbar .cb-larga{display:none}.clubbar .cb-corta{display:inline;white-space:nowrap}
   .clubbar-btn{padding:4px 12px;font-size:.68rem;white-space:nowrap}
 }
+
+/* ======== Navidad (components/Navidad.tsx) ======== */
+.header{position:sticky}
+.xmas-garland{position:absolute;left:0;right:0;top:100%;height:60px;overflow:hidden;pointer-events:none;z-index:1}
+.xmas-garland svg{height:60px;width:3757px}
+.xmas-garland svg{display:block}
+.xg-cordon{fill:none;stroke:#C2A053;stroke-width:1.4}
+.xg-hilo{stroke:#C2A053;stroke-width:.8}
+.xg-tapa{fill:#A9863B}
+.xg-oro{fill:#C9A757}.xg-burdeos{fill:#8E2B34}.xg-crema{fill:#F4EBDA;stroke:#C2A053;stroke-width:.9}
+.xg-brillo{fill:#fff;opacity:.55}
+.xg-aguja{stroke:#4C6148;stroke-width:1.7;stroke-linecap:round}.xg-aguja2{stroke:#6E8463;stroke-width:1.5;stroke-linecap:round}
+.xg-estrella{fill:#C2A053}
+.xg-luz{fill:#FFD98A;filter:drop-shadow(0 0 2px #FFC857);animation:xgLuz 2.8s ease-in-out infinite}
+.xg-bola{transform-box:fill-box;transform-origin:50% 0;animation:xgMece 4.2s ease-in-out infinite}
+@keyframes xgLuz{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes xgMece{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+.brand{position:relative}
+.xmas-acebo{position:absolute;width:34px;height:26px;left:-14px;top:-6px;transform:rotate(-14deg);pointer-events:none}
+.xa-hoja{fill:#4C6148}.xa-hoja2{fill:#5F7556}.xa-baya{fill:#A3262F}.xa-luz{fill:#fff;opacity:.6}
+.xmas-nieve{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
+.xmas-abetos{position:relative;height:118px;background-repeat:repeat-x;background-position:bottom center;background-color:var(--bg);margin-top:clamp(24px,4vw,48px)}
+.xmas-felices{position:absolute;left:0;right:0;top:4px;text-align:center;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:clamp(1.3rem,2.4vw,1.7rem);color:var(--gold-deep);white-space:nowrap}
+.xmas-felices::before,.xmas-felices::after{content:"✦";font-style:normal;font-size:.7em;margin:0 12px;vertical-align:middle;color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.xg-luz,.xg-bola{animation:none}}
+@media (max-width:560px){.xmas-acebo{width:26px;height:20px;left:-10px;top:-4px}.xmas-garland{height:46px}.xmas-garland svg{height:46px;width:2880px}}

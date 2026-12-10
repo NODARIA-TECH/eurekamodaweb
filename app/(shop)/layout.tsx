@@ -1,6 +1,7 @@
 import { CartProvider } from '@/components/Cart';
 import Promo from '@/components/Promo';
 import ClubBar from '@/components/ClubBar';
+import { Nieve } from '@/components/Navidad';
 import Header from '@/components/Header';
 import { Footer } from '@/components/Sections';
 import { getPublishedContent } from '@/lib/site-store';
@@ -16,6 +17,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       {children}
       <Footer social={social} />
       <WhatsAppFlotante url={social.whatsapp} />
+      <Nieve />
     </CartProvider>
   );
 }
