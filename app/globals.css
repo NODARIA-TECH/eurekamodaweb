@@ -1164,3 +1164,24 @@ a.cg{display:block}
 .ia-caption p{white-space:pre-line;font-size:.88rem;line-height:1.5}
 .ia-caption .btn-sm{justify-self:start}
 textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shadow .3s}
+
+/* Publicar en redes */
+.redes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.redes-grid .adm-card p{margin-bottom:8px}
+.redes-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.pr{display:grid;gap:10px}
+.pr-fotos{display:flex;gap:8px;flex-wrap:wrap}
+.pr-fotos button{position:relative;width:72px;aspect-ratio:4/5;border:2px solid transparent;border-radius:10px;overflow:hidden;padding:0;background:var(--cream);cursor:pointer;opacity:.5;transition:.15s}
+.pr-fotos button.on{border-color:var(--gold);opacity:1}
+.pr-fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.pr-fotos i{position:absolute;top:4px;right:4px;background:var(--gold);color:#fff;font-style:normal;font-size:.7rem;font-weight:700;width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
+.pr-fotos small{position:absolute;left:0;right:0;bottom:0;background:rgba(42,32,24,.6);color:#fff;font-size:.6rem;text-align:center}
+.pr-texto{display:grid;gap:6px;font-size:.78rem;font-weight:600;color:var(--ink)}
+.pr-texto textarea{font-weight:400}
+.pr-redes{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem}
+.pr-redes label{display:flex;align-items:center;gap:6px}
+.pr-redes label.off{opacity:.55}
+.pr-redes small{color:var(--muted)}
+.pr-res{list-style:none;display:grid;gap:4px;font-size:.86rem;padding:0}
+.pr-res li.ok{color:#3f6b3f}.pr-res li.mal{color:#a3262f}
+.pr .btn-sm{justify-self:start}

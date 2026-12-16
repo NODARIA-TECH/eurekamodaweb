@@ -15,3 +15,4 @@ data/boletin.json
 tsconfig.tsbuildinfo
 data/diario.json
 data/stock-log.jsonl
+data/redes.json

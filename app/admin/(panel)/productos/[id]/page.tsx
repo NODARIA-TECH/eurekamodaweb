@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation';
 import { getProduct, listCategories, historialStock } from '@/lib/store';
 import { iaConfigurada } from '@/lib/ia';
 import BotonIA from '@/components/admin/BotonIA';
+import PublicarRedes from '@/components/admin/PublicarRedes';
+import { estadoRedes, publicacionesDe } from '@/lib/redes';
+import { publicarEnRedes } from '../../redes/actions';
 import { productImg, productPath } from '@/lib/data';
 import VariantEditor from '@/components/admin/VariantEditor';
 import ConfirmSubmit from '@/components/admin/ConfirmSubmit';
@@ -18,6 +21,9 @@ const PLACEHOLDER = '26998033';
 export default async function EditProduct({ params, searchParams }: { params: { id: string }; searchParams: { ok?: string; nuevo?: string; zok?: string; zerr?: string; ferr?: string; fs?: string; fsd?: string; fsp?: string } }) {
   const [p, categories] = await Promise.all([getProduct(params.id), listCategories()]);
   const histStock = p ? await historialStock(p.id, 15) : [];
+  const redes = await estadoRedes();
+  const historialRedes = p ? await publicacionesDe(p.id) : [];
+  const fotosRedes = p ? Array.from(new Set([p.image, ...(p.images || [])])).filter((f) => /^\/(media|img)\//.test(f || '')) : [];
   if (!p) notFound();
   const gallery = [p.image, ...(p.images || [])].filter((x) => x && x !== PLACEHOLDER);
 
@@ -78,6 +84,18 @@ export default async function EditProduct({ params, searchParams }: { params: { 
                   <textarea name="details" rows={3} defaultValue={p.details ?? ''} placeholder={'95% viscosa, 5% elastano\nLavar a máquina a 30º. No usar secadora.'} />
                 </label>
               </div>
+            </section>
+
+            <section className="adm-card">
+              <h2>Publicar en redes</h2>
+              <PublicarRedes
+                fotos={fotosRedes}
+                disponibles={{ instagram: !!redes.instagram, facebook: !!redes.facebook, tiktok: !!redes.tiktok && !redes.tiktok.caducada }}
+                iaActiva={iaConfigurada()}
+                generar={textoConIA.bind(null, p.id)}
+                publicar={publicarEnRedes.bind(null, p.id)}
+                historial={historialRedes}
+              />
             </section>
 
             <section className="adm-card">
