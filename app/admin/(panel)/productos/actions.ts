@@ -507,3 +507,13 @@ export async function removeColorExtras(fd: FormData) {
   refresh(id);
   redirect(`/admin/productos/${id}?ok=1`);
 }
+
+// ✨ Descripción con IA a partir de las fotos (no guarda: rellena el cuadro y Mónica revisa y guarda)
+export async function textoConIA(id: string): Promise<import('@/lib/ia').ResultadoIA> {
+  requireAdmin();
+  const { describirPrenda } = await import('@/lib/ia');
+  const p = await getProduct(id);
+  if (!p) return { ok: false, error: 'No encuentro la prenda.' };
+  const cat = (await listCategories()).find((c) => c.slug === p.category)?.name;
+  return describirPrenda(p, cat);
+}

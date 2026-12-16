@@ -3,6 +3,7 @@
 import { requireAdmin } from '@/lib/admin-auth';
 import { listProducts, listCategories } from '@/lib/store';
 import FotosMovil from '@/components/admin/FotosMovil';
+import { iaConfigurada } from '@/lib/ia';
 import type { FotoProducto } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export default async function FotosPage() {
           <p>Busca la prenda, haz la foto y ya está: se guarda sola. Sin Drive y sin ordenador.</p>
         </div>
       </div>
-      <FotosMovil productos={productos} categorias={cats.map((c) => ({ slug: c.slug, name: c.name }))} />
+      <FotosMovil productos={productos} categorias={cats.map((c) => ({ slug: c.slug, name: c.name }))} iaActiva={iaConfigurada()} />
     </>
   );
 }

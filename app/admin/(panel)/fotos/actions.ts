@@ -2,13 +2,14 @@
 import { asegurarProductoFs, asegurarVariantesFs } from '@/lib/facturascripts';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin-auth';
-import { addProductPhotos, createProduct, listCategories } from '@/lib/store';
+import { addProductPhotos, createProduct, listCategories, getProduct, updateProduct } from '@/lib/store';
+import type { ResultadoIA } from '@/lib/ia';
 import { uploadedExists } from '@/lib/uploads';
 import { toCents } from '@/lib/money';
 
-export type FotoProducto = { id: string; name: string; sku?: string; image: string; images: string[]; colors: string[]; colorImages: Record<string, string>; price: number; category: string; hidden: boolean };
-const pack = (p: { id: string; name: string; sku?: string; image: string; images?: string[]; colors?: string[]; colorImages?: Record<string, string>; price: number; category: string; hidden?: boolean }): FotoProducto => ({
-  id: p.id, name: p.name, sku: p.sku, image: p.image, images: p.images || [], colors: p.colors || [], colorImages: p.colorImages || {}, price: p.price, category: p.category, hidden: !!p.hidden,
+export type FotoProducto = { id: string; name: string; sku?: string; description?: string; image: string; images: string[]; colors: string[]; colorImages: Record<string, string>; price: number; category: string; hidden: boolean };
+const pack = (p: { id: string; name: string; sku?: string; description?: string; image: string; images?: string[]; colors?: string[]; colorImages?: Record<string, string>; price: number; category: string; hidden?: boolean }): FotoProducto => ({
+  id: p.id, name: p.name, sku: p.sku, description: p.description, image: p.image, images: p.images || [], colors: p.colors || [], colorImages: p.colorImages || {}, price: p.price, category: p.category, hidden: !!p.hidden,
 });
 
 // Avisa a n8n para que dé de alta la prenda nueva en FacturaScripts (con su stock inicial)
@@ -44,4 +45,16 @@ export async function crearPrenda(datos: { name: string; price: string; category
   await avisarN8n();
   if ((await asegurarProductoFs(p)).ok) await asegurarVariantesFs(p);   // que exista en FacturaScripts (con sus tallas) para venderla en el TPV
   return { ok: true, producto: pack(p) };
+}
+
+// ✨ Desde el móvil: la IA mira las fotos, escribe la descripción y la GUARDA en la prenda
+export async function descripcionIA(id: string): Promise<ResultadoIA> {
+  requireAdmin();
+  const { describirPrenda } = await import('@/lib/ia');
+  const p = await getProduct(id);
+  if (!p) return { ok: false, error: 'No encuentro la prenda.' };
+  const cat = (await listCategories()).find((c) => c.slug === p.category)?.name;
+  const r = await describirPrenda(p, cat);
+  if (r.ok) { await updateProduct(id, { description: r.descripcion }); refrescar(); }
+  return r;
 }

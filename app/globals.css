@@ -1149,3 +1149,18 @@ a.cg{display:block}
 .xmas-felices::before,.xmas-felices::after{content:"✦";font-style:normal;font-size:.7em;margin:0 12px;vertical-align:middle;color:var(--gold)}
 @media (prefers-reduced-motion:reduce){.xg-luz,.xg-bola{animation:none}}
 @media (max-width:560px){.xmas-acebo{width:26px;height:20px;left:-10px;top:-4px}.xmas-garland{height:46px}.xmas-garland svg{height:46px;width:2880px}}
+
+/* ✨ IA en el panel */
+.ia{margin-top:4px}
+.ia-btn{display:inline-flex;align-items:center;gap:8px}
+.ia-btn[disabled]{opacity:.75;cursor:wait}
+.ia-spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:iaGira .8s linear infinite;display:inline-block}
+@keyframes iaGira{to{transform:rotate(360deg)}}
+.ia-res{margin-top:10px;display:grid;gap:8px}
+.ia-ok{color:#3f6b3f;font-weight:600;font-size:.86rem}
+.ia-desc{white-space:pre-line;background:var(--bg);border:1px solid var(--hair);border-radius:10px;padding:10px 12px;font-size:.88rem;line-height:1.55}
+.ia-caption{background:#fff;border:1px dashed var(--hair-2);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.ia-caption span{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.ia-caption p{white-space:pre-line;font-size:.88rem;line-height:1.5}
+.ia-caption .btn-sm{justify-self:start}
+textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shadow .3s}

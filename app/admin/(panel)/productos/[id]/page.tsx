@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getProduct, listCategories, historialStock } from '@/lib/store';
+import { iaConfigurada } from '@/lib/ia';
+import BotonIA from '@/components/admin/BotonIA';
 import { productImg, productPath } from '@/lib/data';
 import VariantEditor from '@/components/admin/VariantEditor';
 import ConfirmSubmit from '@/components/admin/ConfirmSubmit';
-import { saveProduct, removeProduct, createZoom, removeColorExtras, toggleHidden } from '../actions';
+import { saveProduct, removeProduct, createZoom, removeColorExtras, toggleHidden, textoConIA } from '../actions';
 import { hasRealPhoto, shownInShop } from '@/lib/store';
 import ZoomCropper from '@/components/admin/ZoomCropper';
 import PhotoUploader from '@/components/admin/PhotoUploader';
@@ -71,6 +73,7 @@ export default async function EditProduct({ params, searchParams }: { params: { 
                 <label className="pe-wide">Descripción del producto
                   <textarea name="description" rows={6} defaultValue={p.description ?? ''} placeholder="Cómo es la prenda, el tejido al tacto, el corte, con qué combinarla…" />
                 </label>
+                <div className="pe-wide"><BotonIA configurada={iaConfigurada()} generar={textoConIA.bind(null, p.id)} rellenarCampo="description" /></div>
                 <label className="pe-wide">Composición y cuidados
                   <textarea name="details" rows={3} defaultValue={p.details ?? ''} placeholder={'95% viscosa, 5% elastano\nLavar a máquina a 30º. No usar secadora.'} />
                 </label>

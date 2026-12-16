@@ -4,14 +4,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { uploadFile, isImageFile } from '@/lib/upload-client';
 import { productImg } from '@/lib/data';
-import { guardarFotos, crearPrenda, type FotoProducto } from '@/app/admin/(panel)/fotos/actions';
+import { guardarFotos, crearPrenda, descripcionIA, type FotoProducto } from '@/app/admin/(panel)/fotos/actions';
+import BotonIA from './BotonIA';
 
 type Subida = { key: string; nombre: string; estado: 'cola' | 'subiendo' | 'procesando' | 'ok' | 'error'; p: number; preview?: string; error?: string };
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const real = (u?: string) => !!u && /^(\/media\/|\/uploads\/|\/img\/|https?:)/.test(u);
 let seq = 0;
 
-export default function FotosMovil({ productos, categorias }: { productos: FotoProducto[]; categorias: { slug: string; name: string }[] }) {
+export default function FotosMovil({ productos, categorias, iaActiva = false }: { productos: FotoProducto[]; categorias: { slug: string; name: string }[]; iaActiva?: boolean }) {
   const [lista, setLista] = useState(productos);
   const [q, setQ] = useState('');
   const [soloSinFoto, setSoloSinFoto] = useState(false);
@@ -144,6 +145,13 @@ export default function FotosMovil({ productos, categorias }: { productos: FotoP
             <div className="fm-galeria">{fotos.map((u, i) => <figure key={u}><img src={productImg(u, 240, 320)} alt="" />{i === 0 && <figcaption>Principal</figcaption>}</figure>)}</div>
           ) : <p className="adm-help">Aún no tiene fotos: la primera que subas será la principal.</p>}
           {!ocupada && fotos.length > 0 && <p className="adm-help">Para cambiar cuál es la principal o quitar alguna, abre la <a href={`/admin/productos/${sel.id}`}>ficha completa</a>.</p>}
+          {!ocupada && fotos.length > 0 && (
+            <>
+              <h3>Descripción</h3>
+              {sel.description ? <p className="ia-desc">{sel.description}</p> : <p className="adm-help">Todavía no tiene descripción.</p>}
+              <BotonIA key={sel.id} configurada={iaActiva} generar={() => descripcionIA(sel.id)} guardada onHecho={(r) => setSel({ ...sel, description: r.descripcion })} />
+            </>
+          )}
         </section>
       ) : (
         <>
