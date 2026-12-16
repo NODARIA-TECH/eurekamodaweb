@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AbetosPie } from './Navidad';
+import { AbetosPie, SelloNavidad } from './Navidad';
 import { Fragment } from 'react';
 import { productImg, productPath } from '@/lib/data';
 import { money } from '@/lib/money';
@@ -38,6 +38,7 @@ export function Hero({ c }: { c: SiteContent['hero'] }) {
       {c.capTR && <span className="cap tr"><Lines text={c.capTR} /></span>}
       {c.capBL && <span className="cap s bl"><Lines text={c.capBL} /></span>}
       {c.capBR && <span className="cap br"><Lines text={c.capBR} /></span>}
+      <SelloNavidad />
       <div className="hwrap">
         {c.kicker && <div className="rule on-photo"><Hs /><span className="t">{c.kicker}</span><Hs /></div>}
         <h1>{c.title}{c.script && <span className="script">{c.script}</span>}</h1>

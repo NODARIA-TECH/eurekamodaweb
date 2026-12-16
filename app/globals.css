@@ -1124,31 +1124,44 @@ a.cg{display:block}
   .clubbar-btn{padding:4px 12px;font-size:.68rem;white-space:nowrap}
 }
 
-/* ======== Navidad (components/Navidad.tsx) ======== */
-.header{position:sticky}
-.xmas-garland{position:absolute;left:0;right:0;top:100%;height:60px;overflow:hidden;pointer-events:none;z-index:1}
-.xmas-garland svg{height:60px;width:3757px}
-.xmas-garland svg{display:block}
-.xg-cordon{fill:none;stroke:#C2A053;stroke-width:1.4}
-.xg-hilo{stroke:#C2A053;stroke-width:.8}
-.xg-tapa{fill:#A9863B}
-.xg-oro{fill:#C9A757}.xg-burdeos{fill:#8E2B34}.xg-crema{fill:#F4EBDA;stroke:#C2A053;stroke-width:.9}
-.xg-brillo{fill:#fff;opacity:.55}
-.xg-aguja{stroke:#4C6148;stroke-width:1.7;stroke-linecap:round}.xg-aguja2{stroke:#6E8463;stroke-width:1.5;stroke-linecap:round}
-.xg-estrella{fill:#C2A053}
-.xg-luz{fill:#FFD98A;filter:drop-shadow(0 0 2px #FFC857);animation:xgLuz 2.8s ease-in-out infinite}
-.xg-bola{transform-box:fill-box;transform-origin:50% 0;animation:xgMece 4.2s ease-in-out infinite}
-@keyframes xgLuz{0%,100%{opacity:1}50%{opacity:.25}}
-@keyframes xgMece{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+/* ======== Navidad «escaparate de lujo» (components/Navidad.tsx) ======== */
+.xmas-garland{position:absolute;left:0;right:0;top:calc(100% - 8px);height:125px;overflow:hidden;pointer-events:none;z-index:1;filter:drop-shadow(0 6px 6px rgba(40,25,10,.18));transition:opacity .35s,transform .35s}
+.header.sc .xmas-garland{opacity:0;transform:translateY(-24px)}
+.xmas-garland svg{display:block;height:125px;width:4200px}
+.xmas .cap.tl,.xmas .cap.tr{top:clamp(96px,10vw,140px)}
+.xg-luz{animation:xgLuz 3.2s ease-in-out infinite}
+.xg-bola{transform-box:fill-box;transform-origin:50% 0;animation:xgMece 4.6s ease-in-out infinite}
+@keyframes xgLuz{0%,100%{opacity:1}50%{opacity:.28}}
+@keyframes xgMece{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 .brand{position:relative}
-.xmas-acebo{position:absolute;width:34px;height:26px;left:-14px;top:-6px;transform:rotate(-14deg);pointer-events:none}
-.xa-hoja{fill:#4C6148}.xa-hoja2{fill:#5F7556}.xa-baya{fill:#A3262F}.xa-luz{fill:#fff;opacity:.6}
+.xmas-acebo{position:absolute;width:40px;height:37px;left:-18px;top:-10px;transform:rotate(-16deg);pointer-events:none;filter:drop-shadow(0 2px 2px rgba(60,10,20,.3))}
 .xmas-nieve{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60}
-.xmas-abetos{position:relative;height:118px;background-repeat:repeat-x;background-position:bottom center;background-color:var(--bg);margin-top:clamp(24px,4vw,48px)}
-.xmas-felices{position:absolute;left:0;right:0;top:4px;text-align:center;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:clamp(1.3rem,2.4vw,1.7rem);color:var(--gold-deep);white-space:nowrap}
-.xmas-felices::before,.xmas-felices::after{content:"✦";font-style:normal;font-size:.7em;margin:0 12px;vertical-align:middle;color:var(--gold)}
-@media (prefers-reduced-motion:reduce){.xg-luz,.xg-bola{animation:none}}
-@media (max-width:560px){.xmas-acebo{width:26px;height:20px;left:-10px;top:-4px}.xmas-garland{height:46px}.xmas-garland svg{height:46px;width:2880px}}
+/* franja de arriba con brillo de pan de oro */
+.xmas .promo{background:linear-gradient(100deg,#A8823A 0%,#CDAE5E 28%,#F4E2AE 42%,#CDAE5E 56%,#A8823A 100%);background-size:260% 100%;animation:xmasBrillo 7s linear infinite;text-shadow:0 1px 1px rgba(80,55,10,.35)}
+@keyframes xmasBrillo{0%{background-position:100% 0}100%{background-position:-160% 0}}
+/* lazo de regalo en cada prenda */
+.xmas .pc .img::after{content:"";position:absolute;top:-4px;right:10px;width:50px;height:50px;z-index:2;pointer-events:none;transition:opacity .2s;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -14 48 44'%3E%3Cdefs%3E%3ClinearGradient id='t' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23A82A40'/%3E%3Cstop offset='1' stop-color='%23560C19'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-1 3 L-8 24 L-4.5 21.5 L-2 26 L2 4Z' fill='url(%23t)' stroke='%23D4AF37' stroke-width='.7'/%3E%3Cpath d='M1 3 L7 23 L3.8 21 L1.5 25.5 L-1.5 4Z' fill='url(%23t)' stroke='%23D4AF37' stroke-width='.7'/%3E%3Cpath d='M0 0 C-5 -11 -21 -12 -19 0 C-21 11 -5 11 0 0Z' fill='url(%23t)' stroke='%23D4AF37' stroke-width='.8'/%3E%3Cpath d='M0 0 C5 -11 21 -12 19 0 C21 11 5 11 0 0Z' fill='url(%23t)' stroke='%23D4AF37' stroke-width='.8'/%3E%3Cellipse cx='0' cy='0' rx='4.2' ry='5' fill='url(%23t)' stroke='%23D4AF37' stroke-width='.9'/%3E%3C/svg%3E");filter:drop-shadow(0 2px 3px rgba(50,10,15,.35))}
+.xmas .pc:hover .img::after{opacity:0}
+/* sello dorado en la portada */
+.xmas-sello{position:absolute;right:clamp(14px,5vw,72px);top:clamp(110px,24%,200px);width:clamp(96px,11vw,150px);aspect-ratio:1;z-index:3;pointer-events:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35));animation:xsFlota 6s ease-in-out infinite}
+.xmas-sello svg{width:100%;height:100%;display:block}
+.xs-gira{transform-origin:80px 80px;animation:xsGira 40s linear infinite}
+@keyframes xsGira{to{transform:rotate(360deg)}}
+@keyframes xsFlota{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+/* pie de escaparate */
+.xmas-pie{position:relative;height:clamp(190px,22vw,240px);overflow:hidden;margin-top:clamp(28px,4vw,56px);background:radial-gradient(ellipse at 50% 120%,#3A0B14 0%,#2A0810 45%,#1C060B 100%);border-top:3px solid transparent;border-image:linear-gradient(90deg,#8A6A1F,#F3DA94,#C9A13E,#F3DA94,#8A6A1F) 1}
+.xp-adorno{position:absolute;top:0;transform:translateX(-50%);overflow:visible}
+.xp-txt{position:absolute;left:0;right:0;bottom:clamp(22px,3vw,34px);text-align:center;display:grid;gap:4px;padding:0 16px}
+.xp-felices{font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;font-size:clamp(2.2rem,5.4vw,3.6rem);line-height:1;background:linear-gradient(100deg,#B8913F 0%,#F6E7B8 30%,#D4AF37 50%,#FFF3CC 64%,#B8913F 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:xmasBrillo 8s linear infinite;filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}
+.xp-sub{font-family:"Jost",sans-serif;font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;color:#E9CF86;opacity:.85}
+@media (prefers-reduced-motion:reduce){.xg-luz,.xg-bola,.xs-gira,.xmas-sello,.xmas .promo,.xp-felices{animation:none}}
+@media (max-width:560px){
+  .xmas-garland{height:86px}.xmas-garland svg{height:86px;width:2890px}
+  .xmas-acebo{width:30px;height:28px;left:-12px;top:-7px}
+  .xmas .pc .img::after{width:38px;height:38px;right:46px}
+  .xmas-sello{top:auto;bottom:18px;right:14px}
+  .xp-adorno:nth-child(even){display:none}
+}
 
 /* ✨ IA en el panel */
 .ia{margin-top:4px}
