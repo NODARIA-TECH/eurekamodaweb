@@ -25,6 +25,22 @@ Después: `pm2 restart eureka-web --update-env`.
 Importa `n8n/flujo5-connect-ia-tarea.json`, cambia `PON_TU_CONNECT_IA_KEY` por la misma `CONNECT_IA_KEY` y actívalo.
 Cada 20 minutos la web manda el recordatorio a quien se quedó a medias al pagar y, una vez al día, las visitas y los avisos.
 
+## 4. Bandeja «💬 Mensajes» en el panel de EUREKA
+
+Mónica lee y contesta las conversaciones del chat de la web desde su propio panel (`/admin/mensajes`), sin entrar en Connect IA. Solo ve las de EUREKA.
+
+1. **Connect IA → Agente Connect → EUREKA → Configuración**: en «Aviso a la web de la tienda» pon `https://eurekamoda.com/api/connect/aviso-chat` y guarda.
+2. En la misma página, **«Bandeja en la web de la tienda» → Crear clave de bandeja** y cópiala (empieza por `inb_`; solo se enseña una vez).
+3. En `/var/www/eureka-web/.env`: `CONNECT_IA_BANDEJA_TOKEN=inb_…` y `npm run actualizar`.
+
+Cómo funciona:
+- Cuando una clienta pide hablar con una persona, la tienda recibe un **email** (a `SHOP_NOTIFY_EMAIL`, si no `MAIL_REPLY_TO`) con el botón «Contestar en el panel», y en el menú sale un globo rojo con las que esperan.
+- Si sigue escribiendo, como mucho otro email cada 15 min por conversación.
+- Lo que contesta Mónica le aparece a la clienta en el mismo chat («Tienda · …»). Mientras la conversación la lleva una persona, el asistente no se mete: solo dice que se lo pasa a la tienda.
+- «Dar por atendida» la cierra; si la clienta vuelve a escribir, el asistente retoma.
+- Si la clienta dejó email o teléfono en el chat, salen como botones (email / WhatsApp) por si ya se fue de la web.
+- Los avisos de Connect IA llegan firmados (HMAC con la huella de la clave): la web rechaza cualquier aviso sin firma válida.
+
 ## Qué llega a Connect IA (señales)
 | Evento | Número | Etiqueta |
 |---|---|---|

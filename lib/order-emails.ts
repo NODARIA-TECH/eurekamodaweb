@@ -96,7 +96,7 @@ function shopNotice(base: string, o: Order) {
 }
 
 // A quién avisar en la tienda: SHOP_NOTIFY_EMAIL, si no MAIL_REPLY_TO, si no el correo del aviso legal.
-const shopEmail = () => (process.env.SHOP_NOTIFY_EMAIL || process.env.MAIL_REPLY_TO || TITULAR.email).trim();
+export const shopEmail = () => (process.env.SHOP_NOTIFY_EMAIL || process.env.MAIL_REPLY_TO || TITULAR.email).trim();
 
 export async function sendOrderPaidEmails(base: string, o: Order): Promise<void> {
   if (!mailConfigured()) return;
@@ -151,5 +151,23 @@ export async function sendRecoveryEmail(base: string, o: Order, enlace: string):
     text: `${nombre ? `Hola, ${nombre}. ` : ''}Tu pedido en EUREKA te está esperando:\n${o.items.map(line).join('\n')}\n\nTerminar mi compra: ${enlace}\n\nEs el único recordatorio que te enviaremos.`,
   }).catch(() => ({ ok: false }));
   if (r.ok) await noteOrderEmail(o.id, 'recuperacion');
+  return r.ok;
+}
+
+// Aviso a la tienda: una clienta pide hablar con una persona en el chat de la web (o sigue escribiendo).
+export async function sendChatAlertEmail(base: string, a: { event: 'persona' | 'mensaje'; conversationId: string; texto?: string; contacto?: string }): Promise<boolean> {
+  if (!mailConfigured()) return false;
+  const enlace = `${base}/admin/mensajes?c=${encodeURIComponent(a.conversationId)}`;
+  const titulo = a.event === 'persona' ? 'Una clienta quiere hablar contigo' : 'Te han vuelto a escribir en el chat';
+  const body = `${a.texto ? `<blockquote style="margin:0;padding:14px 18px;background:#F6F1E7;border-radius:12px;font-size:15px;line-height:1.55;color:#2A2018">«${esc(a.texto)}»</blockquote>` : ''}
+${a.contacto ? `<p style="margin:14px 0 0;font-size:13px;color:#5B4E3F">Contacto que ha dejado: <b>${esc(a.contacto)}</b></p>` : ''}
+<p style="margin:22px 0 0;text-align:center"><a href="${esc(enlace)}" style="display:inline-block;background:#2A2018;color:#FFFDF8;text-decoration:none;padding:14px 28px;border-radius:999px;font-size:14px;letter-spacing:.08em;text-transform:uppercase">Contestar en el panel</a></p>
+<p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#8C7E6A;text-align:center">Le llega a la clienta en el mismo chat de la web mientras siga con la página abierta. Si ya se fue y dejó email o teléfono, escríbele por ahí.</p>`;
+  const r = await sendMail({
+    to: shopEmail(),
+    subject: `💬 ${titulo} · EUREKA`,
+    html: frame(base, titulo, 'Desde el chat de eurekamoda.com.', body),
+    text: `${titulo} (chat de eurekamoda.com)\n\n${a.texto ? `«${a.texto}»\n\n` : ''}${a.contacto ? `Contacto: ${a.contacto}\n\n` : ''}Contestar: ${enlace}`,
+  }).catch(() => ({ ok: false }));
   return r.ok;
 }

@@ -1227,3 +1227,52 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 .st-avisos li.n-critico b{color:#a3262f}.st-avisos li.n-alto b{color:#9a5b12}.st-avisos li.n-medio b{color:var(--gold-deep)}
 .st-avisos li span{display:block;color:var(--muted);font-size:.8rem}
 .wa-flot.izq{right:auto;left:18px}
+
+/* ---------- Panel · Mensajes del chat ---------- */
+.adm-nav .mj-badge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:999px;background:#c0392b;color:#fff;font-size:.68rem;font-weight:700;text-align:center;line-height:16px}
+.mj{display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:18px;align-items:start;font-family:"Jost",sans-serif}
+.mj-lista{list-style:none;margin:0;padding:0;background:#fff;border:1px solid var(--hair);border-radius:14px;overflow:hidden;max-height:72vh;overflow-y:auto}
+.mj-lista li+li{border-top:1px solid var(--hair)}
+.mj-lista a{display:block;padding:12px 14px;color:var(--ink);text-decoration:none}
+.mj-lista a:hover{background:#fbf8f1}
+.mj-lista a.on{background:#f4ecdc}
+.mj-lista a.espera{box-shadow:inset 3px 0 0 #c0392b}
+.mj-top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px}
+.mj-top time{font-size:.72rem;color:var(--muted)}
+.mj-res{display:block;font-size:.84rem;color:#4a4036;line-height:1.35}
+.mj-est{display:inline-block;font-size:.66rem;font-weight:600;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:#eee}
+.mj-est.esp{background:#fbe3e0;color:#a2281b}.mj-est.ia{background:#e8efe9;color:#2f5a3d}.mj-est.ok{background:#efeae0;color:#7a6c57}.mj-est.tu{background:#f4ecdc;color:#6b5323}
+.mj-hilo{background:#fff;border:1px solid var(--hair);border-radius:14px;min-height:320px;display:flex;flex-direction:column}
+.mj-cab{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--hair);font-size:.8rem}
+.mj-volver{display:none;color:var(--ink);font-weight:600}
+.mj-cont{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.mj-cont a{font-size:.76rem;padding:4px 10px;border-radius:999px;border:1px solid var(--hair-2);color:var(--ink);text-decoration:none}
+.mj-msgs{flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;max-height:52vh;overflow-y:auto;background:#fdfbf6}
+.mj-m{max-width:78%;padding:9px 13px;border-radius:14px;background:#fff;border:1px solid var(--hair);align-self:flex-start}
+.mj-m small{display:block;font-size:.66rem;color:var(--muted);margin-bottom:3px}
+.mj-m p{margin:0;font-size:.9rem;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.mj-m.agent{background:#f2f4ef}
+.mj-m.owner{align-self:flex-end;background:var(--ink);border-color:var(--ink)}
+.mj-m.owner p{color:#fff}.mj-m.owner small{color:#cbbfa8}
+.mj-m.system{align-self:center;background:transparent;border:none;font-style:italic}
+.mj-resp{padding:12px 16px 16px;border-top:1px solid var(--hair)}
+.mj-resp textarea{width:100%;padding:10px 12px;border:1px solid var(--hair-2);border-radius:10px;font:inherit;font-size:.9rem;resize:vertical}
+.mj-rapidas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.mj-rapidas button{font:inherit;font-size:.74rem;padding:4px 10px;border-radius:999px;border:1px dashed var(--hair-2);background:#fff;color:#4a4036;cursor:pointer}
+.mj-rapidas button:hover{border-style:solid;border-color:var(--gold)}
+.mj-acc{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.mj-acc .btn-p:disabled{opacity:.5;cursor:default}
+.mj-nota{font-size:.8rem;color:var(--muted);margin:0 0 8px}
+.mj-err{color:#a23;font-size:.84rem;margin:8px 0 0;padding:0 16px}
+.mj-vacia{padding:22px 16px;color:var(--muted);font-size:.88rem;text-align:center}
+.mj-aviso{color:#8a3b12}
+.mj-f{flex-wrap:wrap}.mj-f a{white-space:nowrap}
+.mj-pasos{margin:0;padding-left:20px;font-family:"Jost",sans-serif;font-size:.9rem;line-height:1.7}
+.mj-pasos code{background:#f4ecdc;padding:1px 6px;border-radius:6px;font-size:.82rem;word-break:break-all}
+@media(max-width:860px){
+  .mj{grid-template-columns:1fr}
+  .mj.con-hilo .mj-lista{display:none}
+  .mj:not(.con-hilo) .mj-hilo{display:none}
+  .mj-volver{display:inline}
+  .mj-m{max-width:90%}
+}

@@ -4,6 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { configIssues } from '@/lib/security-check';
 import { asegurarBorradorDeHoy } from '@/lib/diario';
 import { listShopProducts, listCategories } from '@/lib/store';
+import { esperando } from '@/lib/bandeja';
 
 export const metadata = { title: 'Panel · EUREKA', robots: { index: false, follow: false } };
 
@@ -12,6 +13,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   // Diario: el borrador del día se prepara solo al entrar al panel; el punto avisa de que espera revisión
   const diaPendiente = await asegurarBorradorDeHoy(await listShopProducts(), await listCategories()).catch(() => null);
   const graves = configIssues().filter((i) => i.grave);
+  const enEspera = await esperando().catch(() => 0);
   return (
     <div className="adm-shell">
       <aside className="adm-side">
@@ -19,6 +21,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <nav className="adm-nav">
           <Link href="/admin">Resumen</Link>
           <Link href="/admin/estadisticas">📊 Estadísticas</Link>
+          <Link href="/admin/mensajes">💬 Mensajes{enEspera > 0 && <span className="mj-badge" title="Clientas esperando a una persona en el chat">{enEspera}</span>}</Link>
           <Link href="/admin/pagina">Página de inicio</Link>
           <Link href="/admin/productos">Productos</Link>
           <Link href="/admin/fotos">📷 Fotos (móvil)</Link>
