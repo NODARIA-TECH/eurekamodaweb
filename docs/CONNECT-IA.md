@@ -12,14 +12,12 @@ La web de EUREKA ya habla con Connect IA. Para activarlo, una sola vez:
    - Estado de pedidos: `https://eurekamoda.com/api/connect/pedido`
    - Webs donde puede funcionar: `https://eurekamoda.com`
    - Información de la tienda: envíos (24–48 h, gratis desde 50 €), recogida gratis en C/ La Victoria 2A (Écija), cambios y devoluciones en 14 días, pago con tarjeta, horario.
-   - Copia su clave pública (`pk_…`).
+   - Su clave pública ya está puesta en la web (`pk_ZcpIK68oG-S9QzJjMxhr`, en `app/(shop)/layout.tsx`).
 
 ## 2. En el servidor de EUREKA (`/var/www/eureka-web/.env`)
 ```
 CONNECT_IA_KEY=<una clave larga inventada: openssl rand -hex 24>
 CONNECT_IA_SENAL_URL=<la URL de la fuente de señales>
-CONNECT_IA_URL=https://<dirección de Connect IA>
-CONNECT_IA_AGENTE_KEY=pk_…
 ```
 Después: `pm2 restart eureka-web --update-env`.
 
