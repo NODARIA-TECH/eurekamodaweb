@@ -80,12 +80,12 @@ export function TiendaBand({ c, social, page = false }: { c: SiteContent['tienda
 }
 
 // Botón flotante de WhatsApp (solo si la tienda ha puesto su WhatsApp en el panel)
-export function WhatsAppFlotante({ url }: { url: string }) {
+export function WhatsAppFlotante({ url, izquierda = false }: { url: string; izquierda?: boolean }) {
   if (!url) return null;
   const msg = encodeURIComponent('¡Hola! Te escribo desde la web de EUREKA: ');
   const href = /wa\.me\/\d+\/?$/.test(url) ? `${url.replace(/\/$/, '')}?text=${msg}` : url;
   return (
-    <a className="wa-flot" href={href} target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
+    <a className={'wa-flot' + (izquierda ? ' izq' : '')} href={href} target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp">
       {I.wa}<span>¿Dudas? Escríbenos</span>
     </a>
   );

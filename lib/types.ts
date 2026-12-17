@@ -68,7 +68,7 @@ export type Order = {
   shippingCost?: number;        // céntimos
   discount?: number;            // céntimos descontados
   paidAt?: string;
-  emails?: { confirmacion?: string; enviado?: string; tienda?: string }; // cuándo se enviaron
+  emails?: { confirmacion?: string; enviado?: string; tienda?: string; recuperacion?: string }; // cuándo se enviaron
   carrier?: string;             // empresa de transporte
   trackingNumber?: string;      // nº de seguimiento
   trackingUrl?: string;         // enlace de seguimiento

@@ -135,3 +135,21 @@ export async function sendOrderShippedEmail(base: string, o: Order): Promise<boo
     return r.ok;
   } catch (e: any) { console.error('[pedidos] Email de envío', o.ref, e?.message); return false; }
 }
+
+// Recordatorio a quien fue a pagar y no terminó: una sola vez, con un botón que reabre el pago con las mismas prendas.
+export async function sendRecoveryEmail(base: string, o: Order, enlace: string): Promise<boolean> {
+  if (!o.customerEmail || !mailConfigured()) return false;
+  const nombre = (o.customerName || '').split(' ')[0];
+  const body = `${itemsTable({ ...o, shippingCost: undefined, discount: undefined } as Order)}
+<p style="margin:22px 0 0;text-align:center"><a href="${esc(enlace)}" style="display:inline-block;background:#2A2018;color:#FFFDF8;text-decoration:none;padding:14px 28px;border-radius:999px;font-size:14px;letter-spacing:.08em;text-transform:uppercase">Terminar mi compra</a></p>
+<p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#5B4E3F;text-align:center">¿Alguna duda con la talla, el envío o el pago? Responde a este email o escríbenos y te ayudamos.<br>Si vives cerca, puedes <b>recogerlo gratis en la tienda</b> (${esc(RECOGIDA.direccion)}).</p>
+<p style="margin:16px 0 0;font-size:11px;line-height:1.5;color:#8C7E6A;text-align:center">Te escribimos porque empezaste un pedido en eurekamoda.com. Es el único recordatorio: no te enviaremos más.</p>`;
+  const r = await sendMail({
+    to: o.customerEmail,
+    subject: `${nombre ? nombre + ', ¿' : '¿'}se te quedó algo en la cesta? 🛍️`,
+    html: frame(base, 'Tu pedido te está esperando', `${nombre ? `Hola, ${esc(nombre)}. ` : ''}Vimos que empezaste a pagar y no terminaste. Te lo hemos guardado: con un clic lo retomas donde lo dejaste.`, body),
+    text: `${nombre ? `Hola, ${nombre}. ` : ''}Tu pedido en EUREKA te está esperando:\n${o.items.map(line).join('\n')}\n\nTerminar mi compra: ${enlace}\n\nEs el único recordatorio que te enviaremos.`,
+  }).catch(() => ({ ok: false }));
+  if (r.ok) await noteOrderEmail(o.id, 'recuperacion');
+  return r.ok;
+}

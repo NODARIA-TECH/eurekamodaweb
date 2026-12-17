@@ -4,6 +4,7 @@
 import type Stripe from 'stripe';
 import { getOrderByStripeSession, getOrder, markOrderPaid, updateOrderStatus, getProduct, markOrderSynced } from './store';
 import { fsConfigurado, restarStockFs } from './facturascripts';
+import { senal } from './connect';
 import { sendOrderPaidEmails } from './order-emails';
 import type { Order, ShippingAddress } from './types';
 
@@ -31,6 +32,7 @@ export async function finalizeStripeSession(s: Stripe.Checkout.Session, base: st
   });
   if (r.ok && r.order) await sendOrderPaidEmails(base, r.order);   // no repite: mira o.emails
   if (r.ok && r.order && !r.order.syncedAt && !r.alreadyPaid) await volcarAFs(r.order).catch(() => {});
+  if (r.ok && r.order && !r.alreadyPaid) await senal('pedido', (r.order.amountPaid ?? r.order.total) / 100, `${r.order.ref}${r.order.delivery === 'recogida' ? ' · recogida' : ''}`);
   return { order: r.order || order, paid: !!r.ok };
 }
 

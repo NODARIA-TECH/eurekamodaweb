@@ -1220,3 +1220,10 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 .st-url{font-size:.74rem;word-break:break-all}
 .adm-card+.adm-card{margin-top:18px}
 @media (max-width:700px){.st-embudo>div{grid-template-columns:1fr 46px;}.st-embudo .st-bar{grid-column:1/-1;grid-row:2}.st-embudo small{grid-column:1/-1}}
+.st-avisos ul{list-style:none;padding:0;display:grid;gap:8px}
+.st-avisos li{padding:10px 12px;border-radius:10px;font-size:.88rem;line-height:1.5;background:#fdf3e4;border:1px solid #f0d9b0}
+.st-avisos li.n-critico{background:#fbe9ea;border-color:#efc2c6}
+.st-avisos li b{margin-right:6px;text-transform:uppercase;font-size:.7rem;letter-spacing:.08em}
+.st-avisos li.n-critico b{color:#a3262f}.st-avisos li.n-alto b{color:#9a5b12}.st-avisos li.n-medio b{color:var(--gold-deep)}
+.st-avisos li span{display:block;color:var(--muted);font-size:.8rem}
+.wa-flot.izq{right:auto;left:18px}

@@ -3,6 +3,8 @@ import { listOrders, listProducts } from '@/lib/store';
 import { money } from '@/lib/money';
 import { siteUrl } from '@/lib/seo';
 import CopiarEnlace from '@/components/admin/CopiarEnlace';
+import { avisosTienda, pagosAMedias } from '@/lib/connect';
+import { revisarAhora } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Estadísticas · Panel EUREKA' };
@@ -14,11 +16,12 @@ const PAGADO = new Set(['pagado', 'preparando', 'enviado', 'entregado']);
 export default async function EstadisticasPage({ searchParams }: { searchParams: { d?: string } }) {
   const dias = [7, 30, 90].includes(Number(searchParams.d)) ? Number(searchParams.d) : 30;
   const desde = Date.now() - dias * 864e5;
-  const [r, pedidos, prods] = await Promise.all([resumen(dias), listOrders(), listProducts()]);
+  const [r, pedidos, prods, avisos] = await Promise.all([resumen(dias), listOrders(), listProducts(), avisosTienda()]);
   const enRango = pedidos.filter((o) => new Date(o.createdAt).getTime() >= desde);
   const pagados = enRango.filter((o) => PAGADO.has(o.status));
   const ventas = pagados.reduce((s, o) => s + (o.amountPaid ?? o.total), 0);
-  const abandonados = enRango.filter((o) => o.status === 'pendiente' && o.stripeSessionId && Date.now() - new Date(o.createdAt).getTime() > 3600e3);
+  const abandonados = pagosAMedias(pedidos, desde);
+  const recuperados = abandonados.filter((x) => x.compro).length;
   const nombre = new Map(prods.map((p) => [p.id, p.name]));
   const max = Math.max(1, ...r.dias.map((d) => d.visitantes));
   const e = r.embudo;
@@ -48,6 +51,12 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
         <div><h1>Estadísticas</h1><p>Quién entra en la web, de dónde viene, qué mira y en qué paso se va. Sin cookies: no hace falta aviso. Tus propias visitas desde el panel no cuentan.</p></div>
         <div className="st-rango">{[7, 30, 90].map((d) => <a key={d} href={`?d=${d}`} className={d === dias ? 'on' : ''}>{d} días</a>)}</div>
       </div>
+      {avisos.length > 0 && (
+        <section className="adm-card st-avisos">
+          <h2>Avisos de la tienda</h2>
+          <ul>{avisos.map((a, i) => <li key={i} className={'n-' + a.nivel}><b>{a.nivel === 'critico' ? 'Urgente' : a.nivel === 'alto' ? 'Importante' : 'Mejora'}</b> {a.texto} <span>→ {a.arreglo}</span></li>)}</ul>
+        </section>
+      )}
       {!r.hayDatos && <div className="adm-tag warn" style={{ display: 'block', padding: '10px 14px', marginBottom: 14 }}>Todavía no hay datos: la web empieza a contar desde esta versión. Vuelve en un par de días.</div>}
 
       <div className="st-kpis">
@@ -100,12 +109,14 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
       </section>
 
       <section className="adm-card">
-        <h2>Fueron a pagar y no terminaron ({abandonados.length})</h2>
-        <p className="adm-help">Llegaron a la página de pago con tarjeta y no pagaron. Un mensaje amable («¿te ayudamos con tu pedido?») suele recuperar muchas de estas ventas.</p>
+        <h2>Fueron a pagar y no terminaron ({abandonados.length}{recuperados ? ` · ${recuperados} acabaron comprando` : ''})</h2>
+        <p className="adm-help">Llegaron a la página de pago con tarjeta y no pagaron. La web les manda <b>un único email</b> amable con un botón que reabre el pago con las mismas prendas (pasada 1 hora, lo lanza el n8n cada 20 minutos).</p>
+        <form action={revisarAhora}><button className="btn-sm ghost">Revisar y enviar recordatorios ahora</button></form>
         {abandonados.length ? (
           <table className="adm-table"><tbody>
-            {abandonados.slice(0, 40).map((o) => (
-              <tr key={o.id}><td>{fecha(o.createdAt)}</td><td>{o.customerName || '—'}</td><td>{o.customerEmail ? <a href={`mailto:${o.customerEmail}`}>{o.customerEmail}</a> : '—'}</td><td>{money(o.total)}</td><td><a href={`/admin/pedidos/${o.id}`}>ver</a></td></tr>
+            {abandonados.slice(0, 40).map(({ o, compro }) => (
+              <tr key={o.id}><td>{fecha(o.createdAt)}</td><td>{o.customerName || '—'}</td><td>{o.customerEmail ? <a href={`mailto:${o.customerEmail}`}>{o.customerEmail}</a> : '—'}</td><td>{money(o.total)}</td>
+                <td>{compro ? '✓ compró después' : o.emails?.recuperacion ? `✉ recordatorio ${fecha(o.emails.recuperacion)}` : o.customerEmail ? 'pendiente de recordatorio' : 'sin email'}</td></tr>
             ))}
           </tbody></table>
         ) : <p className="adm-help">Ninguno en este periodo.</p>}

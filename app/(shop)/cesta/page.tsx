@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { DIAS_DEVOLUCION } from '@/lib/legal';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCart } from '@/components/Cart';
 import { productImg } from '@/lib/data';
 import { money } from '@/lib/money';
@@ -22,6 +22,8 @@ export default function CestaPage() {
   const envio = costeEnvio(total, entrega);
   const envioCasa = costeEnvio(total, 'envio');
   const grand = total + envio;
+
+  useEffect(() => { const a = new URLSearchParams(location.search).get('aviso'); if (a) setErr(a); }, []);
 
   async function pay() {
     setLoading(true); setErr('');

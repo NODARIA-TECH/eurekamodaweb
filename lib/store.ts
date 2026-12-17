@@ -782,7 +782,7 @@ async function markOrderPaid__(id: string, details?: Partial<Pick<Order, 'custom
   return { ok: true, order: o };
 }
 
-async function noteOrderEmail__(id: string, kind: 'confirmacion' | 'enviado' | 'tienda'): Promise<void> {
+async function noteOrderEmail__(id: string, kind: 'confirmacion' | 'enviado' | 'tienda' | 'recuperacion'): Promise<void> {
   const db = await read();
   const o = db.orders.find((x) => x.id === id);
   if (!o) return;

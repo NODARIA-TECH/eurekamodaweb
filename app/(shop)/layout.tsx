@@ -9,6 +9,8 @@ import { getPublishedContent } from '@/lib/site-store';
 import { WhatsAppFlotante } from '@/components/Tienda';
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
+  // Chat de la tienda (Agente Connect de Nodaria Connect IA): CONNECT_IA_URL + CONNECT_IA_AGENTE_KEY en el .env
+  const agente = process.env.CONNECT_IA_URL && process.env.CONNECT_IA_AGENTE_KEY ? { url: process.env.CONNECT_IA_URL.replace(/\/+$/, ''), key: process.env.CONNECT_IA_AGENTE_KEY } : null;
   const { promo, social, news } = await getPublishedContent();
   return (
     <CartProvider>
@@ -17,9 +19,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <Header />
       {children}
       <Footer social={social} />
-      <WhatsAppFlotante url={social.whatsapp} />
+      <WhatsAppFlotante url={social.whatsapp} izquierda={!!agente} />
       <Nieve />
       <Medidor />
+      {agente && <script src={`${agente.url}/v1/agent/widget.js`} data-key={agente.key} async />}
     </CartProvider>
   );
 }

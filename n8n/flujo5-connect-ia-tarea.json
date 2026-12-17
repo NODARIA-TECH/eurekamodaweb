@@ -1,0 +1,30 @@
+{
+  "name": "EUREKA · Connect IA: recordatorios de pago y señales (cada 20 min)",
+  "nodes": [
+    {
+      "parameters": { "rule": { "interval": [{ "field": "minutes", "minutesInterval": 20 }] } },
+      "id": "c1a1e0d0-0000-4000-8000-000000000001",
+      "name": "Cada 20 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/connect/tarea",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "X-Connect-Key", "value": "PON_TU_CONNECT_IA_KEY" }] },
+        "options": { "timeout": 120000 }
+      },
+      "id": "c1a1e0d0-0000-4000-8000-000000000002",
+      "name": "Web EUREKA: recordatorios y señales",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0]
+    }
+  ],
+  "connections": { "Cada 20 minutos": { "main": [[{ "node": "Web EUREKA: recordatorios y señales", "type": "main", "index": 0 }]] } },
+  "settings": { "executionOrder": "v1" },
+  "active": false
+}
