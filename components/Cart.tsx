@@ -1,4 +1,5 @@
 'use client';
+import { medir } from './Medidor';
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import type { CartItem } from '@/lib/types';
 
@@ -44,6 +45,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return [...prev, { id: it.id, name: it.name, price: it.price, image: it.image, size: it.size, color: it.color, qty: it.qty ?? 1 }];
     });
     flash('Añadido · ' + it.name);
+    medir('cesta', { id: it.id });
   }, []);
   const remove = useCallback((id: string, size?: string, color?: string) => setItems((p) => p.filter((x) => !same(x, id, size, color))), []);
   const setQty = useCallback((id: string, size: string | undefined, color: string | undefined, qty: number) =>

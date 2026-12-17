@@ -1198,3 +1198,25 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 .pr-res{list-style:none;display:grid;gap:4px;font-size:.86rem;padding:0}
 .pr-res li.ok{color:#3f6b3f}.pr-res li.mal{color:#a3262f}
 .pr .btn-sm{justify-self:start}
+
+/* Estadísticas */
+.st-rango{display:flex;gap:6px}.st-rango a{padding:6px 12px;border:1px solid var(--hair-2);border-radius:999px;font-size:.8rem;color:var(--ink)}.st-rango a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.st-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+.st-kpis>div{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:16px 18px;display:grid;gap:2px}
+.st-kpis b{font-family:"Cormorant Garamond",serif;font-size:2.1rem;line-height:1;color:var(--ink)}
+.st-kpis span{font-size:.78rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-deep)}
+.st-kpis small{font-size:.78rem;color:var(--muted)}
+.st-embudo{display:grid;gap:10px;margin-top:8px}
+.st-embudo>div{display:grid;grid-template-columns:200px 1fr 50px 170px;align-items:center;gap:12px;font-size:.88rem}
+.st-embudo>div.peor .st-et{color:#a3262f;font-weight:600}
+.st-bar{height:14px;background:var(--cream);border-radius:999px;overflow:hidden}.st-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-deep));border-radius:999px}
+.st-embudo small{color:var(--muted)}
+.st-aviso{margin-top:12px;background:#fdf3e4;border:1px solid #f0d9b0;border-radius:10px;padding:10px 12px;font-size:.88rem}
+.st-dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin:18px 0}
+.st-dias{display:flex;align-items:flex-end;gap:3px;height:160px;padding-top:8px}
+.st-dias>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.st-dias i{display:block;width:100%;background:linear-gradient(180deg,var(--gold),var(--gold-deep));border-radius:4px 4px 0 0;min-height:2px}
+.st-dias small{font-size:.6rem;color:var(--muted)}
+.st-url{font-size:.74rem;word-break:break-all}
+.adm-card+.adm-card{margin-top:18px}
+@media (max-width:700px){.st-embudo>div{grid-template-columns:1fr 46px;}.st-embudo .st-bar{grid-column:1/-1;grid-row:2}.st-embudo small{grid-column:1/-1}}

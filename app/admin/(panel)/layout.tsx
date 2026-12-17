@@ -18,6 +18,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <div className="brandline">EUREKA<small>Panel interno</small></div>
         <nav className="adm-nav">
           <Link href="/admin">Resumen</Link>
+          <Link href="/admin/estadisticas">📊 Estadísticas</Link>
           <Link href="/admin/pagina">Página de inicio</Link>
           <Link href="/admin/productos">Productos</Link>
           <Link href="/admin/fotos">📷 Fotos (móvil)</Link>

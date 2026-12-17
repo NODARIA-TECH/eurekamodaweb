@@ -6,6 +6,7 @@ import { useCart } from '@/components/Cart';
 import { productImg } from '@/lib/data';
 import { money } from '@/lib/money';
 import { checkout } from './actions';
+import { medir } from '@/components/Medidor';
 import { costeEnvio, ENVIO_PRECIO, RECOGIDA, type Entrega } from '@/lib/envio';
 
 export default function CestaPage() {
@@ -24,10 +25,11 @@ export default function CestaPage() {
 
   async function pay() {
     setLoading(true); setErr('');
+    medir('pagar');
     const res = await checkout({ items: items.map((i) => ({ productId: i.id, qty: i.qty, size: i.size, color: i.color })), name, email, code: code.trim() || undefined, delivery: entrega });
     if (res.url) { window.location.href = res.url; return; } // redirige a la pasarela de Stripe
     setLoading(false);
-    if (res.ok && res.ref) { clear(); setDone(res.ref); } else setErr(res.error || 'No se pudo completar el pedido.');
+    if (res.ok && res.ref) { clear(); setDone(res.ref); } else { setErr(res.error || 'No se pudo completar el pedido.'); medir('error', { msg: res.error || 'No se pudo completar el pedido.' }); }
   }
 
   if (done) {
