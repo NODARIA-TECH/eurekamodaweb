@@ -4,7 +4,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { desconectar, publicar, type Publicacion, type ResultadoRed } from '@/lib/redes';
 import { getProduct } from '@/lib/store';
 
-export async function desconectarRed(red: 'meta' | 'tiktok') {
+export async function desconectarRed(red: 'instagram' | 'meta' | 'tiktok') {
   requireAdmin();
   await desconectar(red);
   revalidatePath('/admin/redes');

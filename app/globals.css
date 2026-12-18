@@ -1181,6 +1181,7 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 /* Publicar en redes */
 .redes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
 .redes-grid .adm-card p{margin-bottom:8px}
+.redes-grid>.adm-card,.redes-grid>.adm-card+.adm-card{margin-top:0}
 .redes-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .pr{display:grid;gap:10px}
 .pr-fotos{display:flex;gap:8px;flex-wrap:wrap}

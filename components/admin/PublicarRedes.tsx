@@ -63,7 +63,7 @@ export default function PublicarRedes({ fotos, disponibles, iaActiva, generar, p
       </label>
       {iaActiva && <button type="button" className="btn-sm ghost" onClick={conIA} disabled={!!estado}>{estado === 'ia' ? 'Mirando las fotos…' : '✨ Escribir texto con IA'}</button>}
       <div className="pr-redes">
-        {(Object.keys(NOMBRE) as Red[]).map((r) => (
+        {(Object.keys(NOMBRE) as Red[]).filter((r) => r !== 'facebook' || disponibles.facebook).map((r) => (
           <label key={r} className={disponibles[r] ? '' : 'off'}>
             <input type="checkbox" disabled={!disponibles[r]} checked={redes.includes(r)} onChange={() => setRedes(alternar(redes, r))} /> {NOMBRE[r]}
             {!disponibles[r] && <small> (sin conectar)</small>}

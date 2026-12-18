@@ -96,6 +96,8 @@ async function guardarEstado(e: object) { await fs.mkdir(path.dirname(ESTADO), {
 export async function tarea(base: string, enviarRecuperacion: (base: string, o: Order) => Promise<boolean>) {
   const pedidos = await listOrders();
   const out = { recordatorios: 0, aMedias: 0, diario: false, avisos: 0 };
+  // 0) Mantener viva la conexión con Instagram (token de 60 días; se renueva como mucho una vez por semana)
+  await import('./redes').then((r) => r.renovarInstagram()).catch(() => {});
   // 1) Recordatorio a quien se quedó a medias: una sola vez, entre 1 h y 48 h después, si no ha comprado después.
   for (const { o, compro } of pagosAMedias(pedidos, Date.now() - 48 * 3600e3)) {
     if (o.emails?.recuperacion || compro || !o.customerEmail) continue;
