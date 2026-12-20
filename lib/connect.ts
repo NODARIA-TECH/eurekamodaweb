@@ -15,6 +15,7 @@ import { welcomeCode } from './newsletter';
 import { mailConfigured } from './mailer';
 import { fsConfigurado, pausaFs } from './facturascripts';
 import { resumen } from './stats';
+import { esVenta } from './envio';
 
 /* ---------------- Señales ---------------- */
 export async function senal(event: string, value?: number, label?: string) {
@@ -38,12 +39,12 @@ export function connectAutorizado(req: Request) {
 }
 
 /* ---------------- Pagos a medias ---------------- */
-const PAGADO = new Set(['pagado', 'preparando', 'enviado', 'entregado']);
 // Fueron a la página de pago de Stripe y no pagaron (la sesión caduca a las 2 h y el pedido pasa a «cancelado»).
 export const esAMedias = (o: Order) => !!o.stripeSessionId && !o.paidAt && (o.status === 'pendiente' || o.status === 'cancelado') && Date.now() - new Date(o.createdAt).getTime() > 3600e3;
 
 export function pagosAMedias(pedidos: Order[], desde: number) {
-  const pagados = pedidos.filter((o) => PAGADO.has(o.status) && o.customerEmail);
+  // compró = pago online o reserva para pagar en tienda (a quien reservó no se le manda «termina tu compra»)
+  const pagados = pedidos.filter((o) => (esVenta(o) || (o.pagoTienda && o.status !== 'cancelado')) && o.customerEmail);
   return pedidos.filter((o) => new Date(o.createdAt).getTime() >= desde && esAMedias(o)).map((o) => {
     const t = new Date(o.createdAt).getTime();
     // ¿Acabó comprando? (un pedido pagado con el mismo email en los 7 días siguientes)
@@ -93,7 +94,26 @@ const ESTADO = path.join(process.cwd(), 'data', 'connect.json');
 async function leerEstado(): Promise<{ ultimoDiario?: string }> { try { return JSON.parse(await fs.readFile(ESTADO, 'utf8')); } catch { return {}; } }
 async function guardarEstado(e: object) { await fs.mkdir(path.dirname(ESTADO), { recursive: true }); await fs.writeFile(ESTADO, JSON.stringify(e)); }
 
+// Cerrojo para que la tarea no corra dos veces a la vez (la lanza la propia web cada 20 min y, si está
+// configurado, también n8n): así nunca sale el recordatorio repetido.
+const CERROJO = path.join(process.cwd(), 'data', 'tarea.lock');
+async function conCerrojo<T>(fn: () => Promise<T>): Promise<T | null> {
+  await fs.mkdir(path.dirname(CERROJO), { recursive: true });
+  try { await (await fs.open(CERROJO, 'wx')).close(); }
+  catch {
+    const st = await fs.stat(CERROJO).catch(() => null);
+    if (st && Date.now() - st.mtimeMs < 15 * 60e3) return null;   // otra ejecución en marcha
+    await fs.rm(CERROJO, { force: true });                         // cerrojo viejo (se cortó a medias)
+    try { await (await fs.open(CERROJO, 'wx')).close(); } catch { return null; }
+  }
+  try { return await fn(); } finally { await fs.rm(CERROJO, { force: true }); }
+}
+
 export async function tarea(base: string, enviarRecuperacion: (base: string, o: Order) => Promise<boolean>) {
+  const r = await conCerrojo(() => tarea__(base, enviarRecuperacion));
+  return r ?? { recordatorios: 0, aMedias: 0, diario: false, avisos: 0, ocupada: true };
+}
+async function tarea__(base: string, enviarRecuperacion: (base: string, o: Order) => Promise<boolean>) {
   const pedidos = await listOrders();
   const out = { recordatorios: 0, aMedias: 0, diario: false, avisos: 0 };
   // 0) Mantener viva la conexión con Instagram (token de 60 días; se renueva como mucho una vez por semana)

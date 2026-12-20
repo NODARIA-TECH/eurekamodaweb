@@ -63,14 +63,14 @@ export default async function CuentaPage() {
                   <li key={o.id}>
                     <div className="ao-top">
                       <span className="ao-ref">{o.ref}</span>
-                      <span className={'ao-st st-' + o.status}>{statusLabel(o.status, esRecogida(o))}</span>
+                      <span className={'ao-st st-' + o.status}>{statusLabel(o.status, esRecogida(o), !!o.pagoTienda)}</span>
                     </div>
                     <div className="ao-items">
                       {o.items.map((it, i) => (
                         <span key={i}>{it.qty}× {it.name}{(it.size || it.color) ? ` (${[it.size, it.color].filter(Boolean).join(' · ')})` : ''}</span>
                       ))}
                     </div>
-                    <OrderTracker status={o.status} history={o.history} carrier={o.carrier} trackingNumber={o.trackingNumber} trackingUrl={o.trackingUrl} pickup={esRecogida(o)} />
+                    <OrderTracker status={o.status} history={o.history} carrier={o.carrier} trackingNumber={o.trackingNumber} trackingUrl={o.trackingUrl} pickup={esRecogida(o)} reserva={!!o.pagoTienda} />
                     <div className="ao-bot">
                       <span className="muted">{fecha(o.createdAt)}</span>
                       <strong>{money(o.amountPaid ?? o.total)}</strong>

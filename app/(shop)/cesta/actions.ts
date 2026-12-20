@@ -2,8 +2,10 @@
 import { revalidatePath } from 'next/cache';
 import { baseUrl } from '@/lib/base-url';
 import Stripe from 'stripe';
-import { createOrder, createPendingOrder, setOrderStripeSession } from '@/lib/store';
+import { createOrder, createPendingOrder, setOrderStripeSession, listOrders } from '@/lib/store';
 import { costeEnvio, RECOGIDA, type Entrega } from '@/lib/envio';
+import { sendReservationEmails } from '@/lib/order-emails';
+import { senal } from '@/lib/connect';
 
 type Payload = {
   items: { productId: string; qty: number; size?: string; color?: string }[];
@@ -11,14 +13,42 @@ type Payload = {
   email?: string;
   code?: string; // código de descuento (promotion code de Stripe)
   delivery?: Entrega; // envío a domicilio o recogida en tienda
+  pago?: 'tarjeta' | 'tienda'; // «tienda» = reservar y pagar al recoger (solo con recogida)
+  phone?: string;     // obligatorio al reservar
 };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// Móvil o fijo español: 9 cifras (admite +34 / 0034 y espacios)
+const telefono = (t?: string) => { const d = String(t || '').replace(/[\s.()-]/g, '').replace(/^(\+|00)34/, ''); return /^[6789]\d{8}$/.test(d) ? d : null; };
 
 // Checkout. Si hay STRIPE_SECRET_KEY configurada, crea una sesión de Stripe Checkout
 // y devuelve la URL para redirigir. Si no, cae al flujo antiguo (pedido directo sin pago).
-export async function checkout(payload: Payload): Promise<{ ok: boolean; url?: string; ref?: string; error?: string }> {
+export async function checkout(payload: Payload): Promise<{ ok: boolean; url?: string; ref?: string; error?: string; reserva?: boolean }> {
   const key = process.env.STRIPE_SECRET_KEY;
   const delivery: Entrega = payload.delivery === 'recogida' ? 'recogida' : 'envio';
   const recogida = delivery === 'recogida';
+
+  // --- Reservar y pagar en la tienda (solo recogida) ---
+  if (payload.pago === 'tienda') {
+    if (!recogida) return { ok: false, error: 'Pagar en la tienda solo es posible con recogida en tienda.' };
+    const name = String(payload.name || '').trim().slice(0, 80);
+    const email = String(payload.email || '').trim().toLowerCase().slice(0, 120);
+    const phone = telefono(payload.phone);
+    if (name.length < 2) return { ok: false, error: 'Escribe tu nombre para la reserva.' };
+    if (!EMAIL.test(email)) return { ok: false, error: 'Escribe un email válido: ahí te llega la confirmación de la reserva.' };
+    if (!phone) return { ok: false, error: 'Escribe un teléfono (9 cifras) por si la tienda necesita avisarte.' };
+    // Para que nadie bloquee prendas sin intención de venir: como mucho 2 reservas abiertas por email o teléfono
+    const abiertas = (await listOrders()).filter((o) => o.pagoTienda && o.status === 'pendiente' && (o.customerEmail?.toLowerCase() === email || o.phone === phone)).length;
+    if (abiertas >= 2) return { ok: false, error: 'Ya tienes 2 reservas pendientes de recoger. Recógelas o escríbenos por WhatsApp y te ayudamos.' };
+    const res = await createOrder({ items: payload.items, customerName: name, customerEmail: email, delivery, phone, pagoTienda: true });
+    if (!res.ok) return { ok: false, error: res.error };
+    const o = res.order!;
+    await sendReservationEmails(baseUrl(), o);
+    await senal('reserva', o.total / 100, `${o.ref} · recoger y pagar en tienda`).catch(() => {});
+    revalidatePath('/tienda');
+    revalidatePath('/');
+    return { ok: true, ref: o.ref, reserva: true };
+  }
 
   // --- Fallback sin Stripe: comportamiento anterior ---
   if (!key) {

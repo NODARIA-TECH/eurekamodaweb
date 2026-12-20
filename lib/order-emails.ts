@@ -4,7 +4,7 @@ import type { Order } from './types';
 import { sendMail, mailConfigured } from './mailer';
 import { noteOrderEmail } from './store';
 import { TITULAR } from './legal';
-import { esRecogida, statusLabel, RECOGIDA } from './envio';
+import { esRecogida, esReserva, statusLabel, RECOGIDA, DIAS_RESERVA } from './envio';
 
 const esc = (s: string) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const eur = (c: number) => (c / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
@@ -69,10 +69,11 @@ function trackingBox(o: Order) {
 const trackingText = (o: Order) => [o.carrier, o.trackingNumber && `Nº de seguimiento: ${o.trackingNumber}`, o.trackingUrl].filter(Boolean).join('\n');
 
 function readyForPickup(base: string, o: Order) {
+  const pagar = esReserva(o) ? ` Lo pagas allí mismo al recogerlo (tarjeta o efectivo): <b>${eur(o.total)}</b>.` : '';
   const html = frame(base, 'Tu pedido está listo para recoger',
-    `Tu pedido <b>${esc(o.ref)}</b> ya está preparado. Puedes pasar a recogerlo por la tienda cuando quieras, en horario de apertura.`,
+    `Tu pedido <b>${esc(o.ref)}</b> ya está preparado. Puedes pasar a recogerlo por la tienda cuando quieras, en horario de apertura.${pagar}`,
     itemsTable(o) + box('Dónde recogerlo', `<b>${esc(RECOGIDA.direccion)}</b><br>Di la referencia <b>${esc(o.ref)}</b> o tu nombre al llegar.`) + btn(track(base, o), 'Ver mi pedido'));
-  const text = `Tu pedido ${o.ref} está listo para recoger.\n\n${o.items.map(line).join('\n')}\n\nRecógelo en: ${RECOGIDA.direccion}\nDi la referencia ${o.ref} o tu nombre al llegar.\n\nVer tu pedido: ${track(base, o)}\n\nEUREKA · eurekamoda.com`;
+  const text = `Tu pedido ${o.ref} está listo para recoger.${esReserva(o) ? ` Lo pagas al recogerlo: ${eur(o.total)}.` : ''}\n\n${o.items.map(line).join('\n')}\n\nRecógelo en: ${RECOGIDA.direccion}\nDi la referencia ${o.ref} o tu nombre al llegar.\n\nVer tu pedido: ${track(base, o)}\n\nEUREKA · eurekamoda.com`;
   return { subject: `Tu pedido ${o.ref} está listo para recoger · EUREKA`, html, text };
 }
 
@@ -93,6 +94,40 @@ function shopNotice(base: string, o: Order) {
     itemsTable(o) + box('Clienta', who || '—') + (rec ? box('Entrega', '<b>RECOGIDA EN TIENDA</b> · la clienta pasará a por él. Márcalo «Listo para recoger» cuando esté preparado y le llega el aviso.') : box('Enviar a', dir.length ? dir.map(esc).join('<br>') : 'Sin dirección')) + btn(`${base}/admin/pedidos`, 'Ver en el panel'));
   const text = `Nuevo pedido ${o.ref} · ${eur(o.amountPaid ?? o.total)}\n\n${o.items.map(line).join('\n')}\n\nClienta: ${[o.customerName, o.customerEmail, o.phone].filter(Boolean).join(' · ')}${rec ? '\nRECOGIDA EN TIENDA' : `\nEnviar a:\n${dir.join('\n') || '—'}`}\n\n${base}/admin/pedidos`;
   return { subject: `Nuevo pedido ${o.ref}${rec ? ' (recogida en tienda)' : ''} · ${eur(o.amountPaid ?? o.total)}`, html, text };
+}
+
+// Reserva (recoger y pagar en tienda): confirmación a la clienta y aviso a la tienda para que la aparte.
+function reservaClienta(base: string, o: Order) {
+  const html = frame(base, '¡Te la guardamos!',
+    `Tu reserva <b>${esc(o.ref)}</b> está hecha. Te la guardamos <b>${DIAS_RESERVA} días</b> en la tienda: pásate, pruébatela si quieres y la pagas allí.`,
+    itemsTable(o)
+    + box('Pago', `Al recogerla, en la tienda: <b>${eur(o.total)}</b> (tarjeta o efectivo). No has pagado nada por adelantado.`)
+    + box('Dónde', `<b>${esc(RECOGIDA.direccion)}</b><br>Di la referencia <b>${esc(o.ref)}</b> o tu nombre al llegar. Si no puedes venir, responde a este correo y lo hablamos.`)
+    + btn(track(base, o), 'Ver mi reserva'));
+  const text = `¡Te la guardamos!\n\nReserva ${o.ref} · la guardamos ${DIAS_RESERVA} días.\n${o.items.map(line).join('\n')}\nA pagar en la tienda: ${eur(o.total)} (tarjeta o efectivo)\n\nDónde: ${RECOGIDA.direccion}\nDi la referencia ${o.ref} o tu nombre al llegar.\n\nVer tu reserva: ${track(base, o)}\n\nEUREKA · eurekamoda.com`;
+  return { subject: `Reserva ${o.ref} confirmada: te la guardamos ${DIAS_RESERVA} días · EUREKA`, html, text };
+}
+function reservaTienda(base: string, o: Order) {
+  const who = [o.customerName, o.customerEmail, o.phone].filter(Boolean).map((x) => esc(String(x))).join('<br>');
+  const html = frame(base, `Nueva reserva ${o.ref}`, `<b>Apártala</b>: la clienta pasará a recogerla y pagarla en la tienda (${eur(o.total)}). Se la guardamos ${DIAS_RESERVA} días.`,
+    itemsTable(o) + box('Clienta', who || '—')
+    + box('Qué hacer', '1) Aparta las prendas. 2) Si quieres avisarla, márcala «Listo para recoger» en el panel y le llega un email. 3) Al recogerla, cóbrala en el TPV como una venta normal y márcala «Recogido y pagado». Si no viene, cancélala en el panel y la prenda vuelve a estar a la venta en la web.')
+    + btn(`${base}/admin/pedidos/${o.id}`, 'Ver la reserva'));
+  const text = `Nueva reserva ${o.ref} (paga en tienda) · ${eur(o.total)}\n\n${o.items.map(line).join('\n')}\n\nClienta: ${[o.customerName, o.customerEmail, o.phone].filter(Boolean).join(' · ')}\n\nApártala. Al recogerla, cóbrala en el TPV y márcala «Recogido y pagado». Si no viene en ${DIAS_RESERVA} días, cancélala en el panel.\n\n${base}/admin/pedidos/${o.id}`;
+  return { subject: `Nueva RESERVA ${o.ref} · paga en tienda · ${eur(o.total)}`, html, text };
+}
+export async function sendReservationEmails(base: string, o: Order): Promise<void> {
+  if (!mailConfigured()) return;
+  try {
+    if (o.customerEmail && !o.emails?.confirmacion) {
+      const r = await sendMail({ to: o.customerEmail, ...reservaClienta(base, o) });
+      if (r.ok) await noteOrderEmail(o.id, 'confirmacion');
+    }
+    if (shopEmail() && !o.emails?.tienda) {
+      const r = await sendMail({ to: shopEmail(), ...reservaTienda(base, o), replyTo: o.customerEmail || undefined });
+      if (r.ok) await noteOrderEmail(o.id, 'tienda');
+    }
+  } catch (e: any) { console.error('[pedidos] Email de reserva', o.ref, e?.message); }
 }
 
 // A quién avisar en la tienda: SHOP_NOTIFY_EMAIL, si no MAIL_REPLY_TO, si no el correo del aviso legal.
@@ -117,7 +152,7 @@ export async function sendOrderPaidEmails(base: string, o: Order): Promise<void>
 // Aviso de cambio de estado o mensaje de la tienda ("lo estamos preparando", "ya puedes recogerlo"…)
 export async function sendOrderUpdateEmail(base: string, o: Order, note?: string): Promise<boolean> {
   if (!mailConfigured() || !o.customerEmail) return false;
-  const st = statusLabel(o.status, esRecogida(o));
+  const st = statusLabel(o.status, esRecogida(o), esReserva(o));
   const html = frame(base, `Tu pedido ${o.ref}: ${st.toLowerCase()}`,
     note ? esc(note).replace(/\n/g, '<br>') : `El estado de tu pedido ha cambiado a <b>${esc(st)}</b>.`,
     itemsTable(o) + (esRecogida(o) ? pickupBox() : trackingBox(o)) + btn(track(base, o), 'Ver mi pedido'));

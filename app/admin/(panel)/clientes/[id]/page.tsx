@@ -63,7 +63,7 @@ export default async function ClienteDetalle({ params }: { params: { id: string 
           <table className="adm-table">
             <thead><tr><th>Ref</th><th>Fecha</th><th>Total</th><th>Estado</th></tr></thead>
             <tbody>{orders.map((o) => (
-              <tr key={o.id}><td><Link href={`/admin/pedidos/${o.id}`}><b>{o.ref}</b></Link></td><td>{new Date(o.createdAt).toLocaleDateString('es-ES')}</td><td>{money(o.amountPaid ?? o.total)}</td><td><span className={'badge-pill st-' + o.status}>{statusLabel(o.status, esRecogida(o))}</span>{esRecogida(o) && <> <span className="badge-pickup">Recogida</span></>}</td></tr>
+              <tr key={o.id}><td><Link href={`/admin/pedidos/${o.id}`}><b>{o.ref}</b></Link></td><td>{new Date(o.createdAt).toLocaleDateString('es-ES')}</td><td>{money(o.amountPaid ?? o.total)}</td><td><span className={'badge-pill st-' + o.status}>{statusLabel(o.status, esRecogida(o), !!o.pagoTienda)}</span>{esRecogida(o) && <> <span className="badge-pickup">{o.pagoTienda ? 'Reserva' : 'Recogida'}</span></>}</td></tr>
             ))}</tbody>
           </table>
         )}

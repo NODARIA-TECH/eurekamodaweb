@@ -1277,3 +1277,8 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
   .mj-volver{display:inline}
   .mj-m{max-width:90%}
 }
+
+/* ---------- Panel · reservas (pagar en tienda) ---------- */
+.reserva-aviso{background:#fbf6ea;border-color:#e6d3a8}
+.reserva-aviso p{margin:6px 0 0;font-size:.88rem;line-height:1.5}
+.reserva-aviso.caducada{background:#fdf0ec;border-color:#efc2b6}

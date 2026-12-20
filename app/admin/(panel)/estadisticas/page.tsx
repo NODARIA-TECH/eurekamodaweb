@@ -5,20 +5,20 @@ import { siteUrl } from '@/lib/seo';
 import CopiarEnlace from '@/components/admin/CopiarEnlace';
 import { avisosTienda, pagosAMedias } from '@/lib/connect';
 import { revisarAhora } from './actions';
+import { esVenta } from '@/lib/envio';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Estadísticas · Panel EUREKA' };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
-const PAGADO = new Set(['pagado', 'preparando', 'enviado', 'entregado']);
 
 export default async function EstadisticasPage({ searchParams }: { searchParams: { d?: string } }) {
   const dias = [7, 30, 90].includes(Number(searchParams.d)) ? Number(searchParams.d) : 30;
   const desde = Date.now() - dias * 864e5;
   const [r, pedidos, prods, avisos] = await Promise.all([resumen(dias), listOrders(), listProducts(), avisosTienda()]);
   const enRango = pedidos.filter((o) => new Date(o.createdAt).getTime() >= desde);
-  const pagados = enRango.filter((o) => PAGADO.has(o.status));
+  const pagados = enRango.filter(esVenta);
   const ventas = pagados.reduce((s, o) => s + (o.amountPaid ?? o.total), 0);
   const abandonados = pagosAMedias(pedidos, desde);
   const recuperados = abandonados.filter((x) => x.compro).length;

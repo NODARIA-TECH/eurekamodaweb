@@ -13,6 +13,14 @@ export const RECOGIDA = {
   nota: 'Te avisamos por email cuando esté listo. Pásate en horario de tienda con la referencia del pedido.',
 };
 
+// Reservar y pagar en tienda (solo con recogida): cuántos días se guarda la prenda. EDITA aquí si cambia.
+export const DIAS_RESERVA = 3;
+export const esReserva = (o: Pick<Order, 'pagoTienda'> | undefined | null) => !!o?.pagoTienda;
+
+// ¿Cuenta como venta? Los pagados online desde que se cobran; las reservas, cuando se recogen y pagan.
+const COBRADO = new Set<OrderStatus>(['pagado', 'preparando', 'enviado', 'entregado']);
+export const esVenta = (o: Pick<Order, 'status' | 'pagoTienda'>) => (o.pagoTienda ? o.status === 'entregado' : COBRADO.has(o.status));
+
 export const costeEnvio = (total: number, entrega: Entrega = 'envio') =>
   entrega === 'recogida' || total === 0 || total >= ENVIO_GRATIS_DESDE ? 0 : ENVIO_PRECIO;
 
@@ -21,7 +29,9 @@ export const esRecogida = (o: Pick<Order, 'delivery'> | undefined | null) => o?.
 
 // Nombre de cada estado. En la recogida en tienda «Enviado» es «Listo para recoger» y «Entregado» es «Recogido».
 const BASE: Record<OrderStatus, string> = { pendiente: 'Pendiente', pagado: 'Pagado', preparando: 'En preparación', enviado: 'Enviado', entregado: 'Entregado', cancelado: 'Cancelado' };
-export function statusLabel(status: OrderStatus, recogida = false): string {
+export function statusLabel(status: OrderStatus, recogida = false, reserva = false): string {
+  if (reserva && status === 'pendiente') return 'Reservado · paga en tienda';
+  if (reserva && status === 'entregado') return 'Recogido y pagado';
   if (recogida && status === 'enviado') return 'Listo para recoger';
   if (recogida && status === 'entregado') return 'Recogido';
   return BASE[status] || status;

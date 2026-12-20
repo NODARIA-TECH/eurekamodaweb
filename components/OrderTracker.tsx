@@ -14,6 +14,12 @@ const FLOW_RECOGIDA: typeof FLOW = FLOW.map((f) =>
   f.key === 'enviado' ? { ...f, label: 'Listo para recoger', desc: 'Ya puedes pasar por la tienda' }
   : f.key === 'entregado' ? { ...f, label: 'Recogido', desc: '¡Que lo disfrutes!' }
   : f.key === 'preparando' ? { ...f, desc: 'Lo estamos preparando para que lo recojas' } : f);
+// Reserva (recoger y pagar en tienda): reservado → listo para recoger → recogido y pagado
+const FLOW_RESERVA: typeof FLOW = [
+  { key: 'pendiente', label: 'Reservado', desc: 'Te lo guardamos en la tienda' },
+  { key: 'enviado', label: 'Listo para recoger', desc: 'Pásate a probártelo y pagarlo' },
+  { key: 'entregado', label: 'Recogido', desc: '¡Que lo disfrutes!' },
+];
 const labels = (flow: typeof FLOW): Record<string, string> => Object.fromEntries(flow.map((f) => [f.key, f.label]).concat([['cancelado', 'Cancelado']]));
 
 const fecha = (iso: string) =>
@@ -22,14 +28,15 @@ const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function OrderTracker({
-  status, history, carrier, trackingNumber, trackingUrl, pickup = false,
+  status, history, carrier, trackingNumber, trackingUrl, pickup = false, reserva = false,
 }: {
   status: Order['status'];
   history?: Order['history'];
   carrier?: string; trackingNumber?: string; trackingUrl?: string;
   pickup?: boolean;   // recogida en tienda
+  reserva?: boolean;  // reserva: paga al recoger
 }) {
-  const flow = pickup ? FLOW_RECOGIDA : FLOW;
+  const flow = reserva ? FLOW_RESERVA : pickup ? FLOW_RECOGIDA : FLOW;
   const LABEL = labels(flow);
   const notes = (history || []).filter((h) => h.note).slice().reverse();
   const envio = pickup ? (

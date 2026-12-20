@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getOrder, listProducts, getCustomer } from '@/lib/store';
 import { money } from '@/lib/money';
 import { ORDER_STATUSES } from '@/lib/types';
-import { statusLabel, esRecogida, RECOGIDA } from '@/lib/envio';
+import { statusLabel, esRecogida, RECOGIDA, DIAS_RESERVA } from '@/lib/envio';
 import OrderTracker from '@/components/OrderTracker';
 import ConfirmSubmit from '@/components/admin/ConfirmSubmit';
 import { saveProgress, saveCustomer, saveItems, saveNotes, removeOrder, removeCustomerFromOrder } from '../actions';
@@ -36,24 +36,36 @@ export default async function PedidoAdmin({ params, searchParams }: { params: { 
       <div className="adm-h">
         <div>
           <p style={{ margin: 0 }}><Link href="/admin/pedidos">← Pedidos</Link></p>
-          <h1>Pedido {o.ref} <span className={'badge-pill st-' + o.status} style={{ verticalAlign: 'middle', fontSize: '.8rem' }}>{statusLabel(o.status, rec)}</span>{rec && <> <span className="badge-pickup" style={{ verticalAlign: 'middle' }}>Recogida en tienda</span></>}</h1>
+          <h1>Pedido {o.ref} <span className={'badge-pill st-' + o.status} style={{ verticalAlign: 'middle', fontSize: '.8rem' }}>{statusLabel(o.status, rec, !!o.pagoTienda)}</span>{rec && <> <span className="badge-pickup" style={{ verticalAlign: 'middle' }}>{o.pagoTienda ? 'Reserva · paga en tienda' : 'Recogida en tienda'}</span></>}</h1>
           <p>{fecha(o.createdAt)} · {o.customerName || 'Sin nombre'} · <b>{money(o.amountPaid ?? o.total)}</b>{o.stripeSessionId ? ' · pago online (Stripe)' : ''}{o.syncedAt ? ` · pasado a FacturaScripts${o.facturaRef ? ' (' + o.facturaRef + ')' : ''}` : ''}</p>
         </div>
       </div>
       {searchParams.ok && <div className="adm-ok">{OK[searchParams.ok] || 'Guardado.'}{searchParams.mail ? MAIL[searchParams.mail] || '' : ''}</div>}
       {searchParams.e && <div className="adm-ok adm-err">{searchParams.e}</div>}
+      {o.pagoTienda && o.status !== 'cancelado' && o.status !== 'entregado' && (() => {
+        const dias = Math.floor((Date.now() - new Date(o.createdAt).getTime()) / 864e5);
+        const caducada = dias >= DIAS_RESERVA;
+        return (
+          <div className={`adm-card reserva-aviso${caducada ? ' caducada' : ''}`}>
+            <b>{caducada ? `⏰ Reserva de hace ${dias} días (se guardaba ${DIAS_RESERVA})` : `🛍️ Reserva · paga en tienda · hecha ${dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : `hace ${dias} días`}`}</b>
+            <p>Aparta las prendas. Cuando venga, cóbrale <b>{money(o.total)}</b> en el TPV como una venta normal (FacturaScripts descuenta el stock allí) y márcala «Recogido y pagado». {caducada ? 'Si no va a venir, cancélala: la prenda vuelve a estar a la venta en la web.' : `Teléfono: ${o.phone || '—'}.`}</p>
+          </div>
+        );
+      })()}
 
       <div className="adm-card">
         <h2>Por dónde va</h2>
-        <OrderTracker status={o.status} history={o.history} carrier={o.carrier} trackingNumber={o.trackingNumber} trackingUrl={o.trackingUrl} pickup={rec} />
+        <OrderTracker status={o.status} history={o.history} carrier={o.carrier} trackingNumber={o.trackingNumber} trackingUrl={o.trackingUrl} pickup={rec} reserva={!!o.pagoTienda} />
         <form key={'saveProgress' + ver} action={saveProgress} className="adm-form" style={{ marginTop: 16 }}>
           <input type="hidden" name="id" value={o.id} />
           <label>Estado
-            <select name="status" defaultValue={o.status}>{ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, rec)}</option>)}</select>
+            <select name="status" defaultValue={o.status}>{ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, rec, !!o.pagoTienda)}</option>)}</select>
           </label>
           {rec ? (
             <p className="adm-help" style={{ gridColumn: 'span 3', alignSelf: 'center', margin: 0 }}>
-              La clienta recoge en tienda ({RECOGIDA.direccion}). Cuando esté preparado, márcalo <b>«Listo para recoger»</b> y le llega el aviso por email; cuando venga, <b>«Recogido»</b>.
+              {o.pagoTienda
+                ? <>Reserva: la clienta viene a recogerla y pagarla. Si quieres avisarla, márcala <b>«Listo para recoger»</b> (le llega un email); cuando venga, cóbrala en el TPV y márcala <b>«Recogido y pagado»</b>. Si no viene, <b>«Cancelado»</b> y la prenda vuelve a la venta en la web.</>
+                : <>La clienta recoge en tienda ({RECOGIDA.direccion}). Cuando esté preparado, márcalo <b>«Listo para recoger»</b> y le llega el aviso por email; cuando venga, <b>«Recogido»</b>.</>}
             </p>
           ) : <>
           <label>Empresa de envío

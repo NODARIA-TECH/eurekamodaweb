@@ -637,7 +637,7 @@ export async function listPendingOrders(): Promise<Order[]> {
   // Pedidos confirmados aún no volcados a FS. Se excluyen los cancelados y los
   // pedidos online que siguen a la espera de pago en Stripe (sesión creada y todavía 'pendiente').
   return (await read()).orders.filter(
-    (o) => !o.syncedAt && o.status !== 'cancelado' && !(o.stripeSessionId && o.status === 'pendiente')
+    (o) => !o.syncedAt && o.status !== 'cancelado' && !(o.stripeSessionId && o.status === 'pendiente') && !o.pagoTienda
   );
 }
 // Marcar un pedido como volcado a FacturaScripts.
@@ -655,7 +655,7 @@ async function markOrderSynced__(id: string, facturaRef?: string): Promise<boole
 export async function listOrders(): Promise<Order[]> {
   return (await read()).orders.slice().reverse();
 }
-async function createOrder__(input: { items: { productId: string; qty: number; size?: string; color?: string }[]; customerName?: string; customerEmail?: string; delivery?: 'envio' | 'recogida' }): Promise<{ ok: boolean; order?: Order; error?: string }> {
+async function createOrder__(input: { items: { productId: string; qty: number; size?: string; color?: string }[]; customerName?: string; customerEmail?: string; delivery?: 'envio' | 'recogida'; phone?: string; pagoTienda?: boolean }): Promise<{ ok: boolean; order?: Order; error?: string }> {
   const db = await read();
   if (!input.items.length) return { ok: false, error: 'La cesta está vacía.' };
   const items: OrderItem[] = [];
@@ -682,6 +682,10 @@ async function createOrder__(input: { items: { productId: string; qty: number; s
     createdAt: now,
     history: [{ status: 'pendiente', at: now }],
     delivery: input.delivery === 'recogida' ? 'recogida' : 'envio',
+    ...(input.phone ? { phone: input.phone } : {}),
+    // Reserva: aparta la prenda en la web (stock) pero NO se vuelca a FacturaScripts: al recogerla se cobra
+    // en el TPV, que es quien la descuenta allí (si no, se descontaría dos veces).
+    ...(input.pagoTienda ? { pagoTienda: true, history: [{ status: 'pendiente' as const, at: now, note: 'Reserva: paga al recoger en la tienda' }] } : {}),
   };
   // enlazar/crear cliente por email (opcional)
   if (input.customerEmail) {
@@ -996,7 +1000,7 @@ export async function getAccountById(id: string): Promise<{ customer: Customer; 
 export async function stats() {
   const db = await read();
   // Ventas = lo cobrado de los pedidos pagados (no cuenta pendientes sin pagar ni cancelados)
-  const ventas = db.orders.filter((o) => o.status !== 'cancelado' && !(o.status === 'pendiente' && o.stripeSessionId)).reduce((s, o) => s + (o.amountPaid ?? o.total), 0);
+  const ventas = db.orders.filter((o) => o.status !== 'cancelado' && !(o.status === 'pendiente' && (o.stripeSessionId || o.pagoTienda))).reduce((s, o) => s + (o.amountPaid ?? o.total), 0);
   const lowStock = db.products.filter((p) => p.stock <= 3);
   return {
     productos: db.products.length,

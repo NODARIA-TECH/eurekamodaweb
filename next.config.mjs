@@ -19,6 +19,7 @@ const nextConfig = {
   typescript: { ignoreBuildErrors: true },
   productionBrowserSourceMaps: false,
   experimental: {
+    instrumentationHook: true,   // instrumentation.ts: tareas periódicas (recordatorios) al arrancar
     webpackBuildWorker: true,
     cpus: 1,
     workerThreads: false,

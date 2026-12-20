@@ -74,6 +74,7 @@ export type Order = {
   trackingUrl?: string;         // enlace de seguimiento
   notes?: string;               // notas internas (solo las ve la tienda)
   stockTaken?: boolean;         // si este pedido ya descontó stock
+  pagoTienda?: boolean;         // reserva: se recoge y se paga en la tienda (sin Stripe)
   editedAt?: string;
 };
 export type OrderStatus = 'pendiente' | 'pagado' | 'preparando' | 'enviado' | 'entregado' | 'cancelado';

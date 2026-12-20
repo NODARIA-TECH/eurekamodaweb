@@ -21,9 +21,12 @@ CONNECT_IA_SENAL_URL=<la URL de la fuente de señales>
 ```
 Después: `pm2 restart eureka-web --update-env`.
 
-## 3. En el n8n de EUREKA
-Importa `n8n/flujo5-connect-ia-tarea.json`, cambia `PON_TU_CONNECT_IA_KEY` por la misma `CONNECT_IA_KEY` y actívalo.
-Cada 20 minutos la web manda el recordatorio a quien se quedó a medias al pagar y, una vez al día, las visitas y los avisos.
+## 3. Tareas cada 20 minutos (automático)
+La propia web, al arrancar, hace cada 20 minutos: el recordatorio por email a quien se quedó a medias al pagar
+(una sola vez), renovar la conexión con Instagram y, una vez al día, las visitas y los avisos para Connect IA.
+No hace falta n8n ni cron (para apagarlo: `EUREKA_TAREAS=off` en el .env).
+Opcional: si además quieres ver las ejecuciones en n8n/Connect IA, importa `n8n/flujo5-connect-ia-tarea.json` con la
+`CONNECT_IA_KEY`; un cerrojo evita que se ejecute dos veces a la vez, así que nunca sale un email repetido.
 
 ## 4. Bandeja «💬 Mensajes» en el panel de EUREKA
 
