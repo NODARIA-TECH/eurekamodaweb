@@ -1,6 +1,6 @@
 // Navegador: sube un archivo a /admin/api/fotos en trozos de 768 KB (por debajo del límite de 1 MB
 // que Nginx trae por defecto), reintentando cada trozo si falla la conexión.
-export type UploadDone = { src?: string; staged?: string; width?: number; height?: number; name: string };
+export type UploadDone = { src?: string; staged?: string; video?: string; width?: number; height?: number; name: string };
 
 const CHUNK = 768 * 1024;
 
@@ -37,7 +37,7 @@ function sendChunk(url: string, body: Blob, onProgress: (loaded: number) => void
 
 export async function uploadFile(
   file: File,
-  opts: { uso?: 'foto' | 'lote'; onProgress?: (fraction: number, phase: 'subiendo' | 'procesando') => void } = {},
+  opts: { uso?: 'foto' | 'lote'; endpoint?: string; onProgress?: (fraction: number, phase: 'subiendo' | 'procesando') => void } = {},
 ): Promise<UploadDone> {
   if (!file.size) throw new UploadError('El archivo está vacío.');
   const id = newId();
@@ -46,7 +46,7 @@ export async function uploadFile(
   let last: any = null;
   for (let i = 0; i < n; i++) {
     const part = file.slice(i * CHUNK, Math.min(file.size, (i + 1) * CHUNK));
-    const url = `/admin/api/fotos?id=${id}&i=${i}&n=${n}&uso=${opts.uso || 'foto'}&name=${encodeURIComponent(name)}`;
+    const url = `${opts.endpoint || '/admin/api/fotos'}?id=${id}&i=${i}&n=${n}&uso=${opts.uso || 'foto'}&name=${encodeURIComponent(name)}`;
     for (let intento = 1; ; intento++) {
       try {
         last = await sendChunk(url, part, (loaded) => {

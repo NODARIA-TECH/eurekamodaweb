@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin-auth';
 import { desconectar, publicar, guardarAuto, leerAuto, type Publicacion, type ResultadoRed } from '@/lib/redes';
-import { publicarSiguiente, conCerrojoRedes, ahoraMadrid } from '@/lib/auto-redes';
+import { publicarAhoraEnSegundoPlano } from '@/lib/auto-redes';
 import { redirect } from 'next/navigation';
 import { getProduct } from '@/lib/store';
 
@@ -33,7 +33,8 @@ export async function guardarAutomatico(fd: FormData) {
   const hora = Math.min(21, Math.max(8, Number(fd.get('hora')) || 13));
   const dias = fd.getAll('dias').map(Number).filter((n) => n >= 1 && n <= 7);
   const redes = fd.getAll('redes').map(String).filter((r): r is 'instagram' | 'tiktok' => r === 'instagram' || r === 'tiktok');
-  await guardarAuto({ activo: fd.get('activo') === 'on', hora, dias: dias.length ? dias : [1, 2, 3, 4, 5, 6], redes: redes.length ? redes : ['instagram'] });
+  const relleno = (['look', 'prenda', 'nada'] as const).find((x) => x === fd.get('relleno')) || 'look';
+  await guardarAuto({ activo: fd.get('activo') === 'on', hora, dias: dias.length ? dias : [1, 2, 3, 4, 5, 6], redes: redes.length ? redes : ['instagram'], relleno });
   revalidatePath('/admin/redes');
   redirect('/admin/redes?ok=auto#auto');
 }
@@ -63,12 +64,8 @@ export async function restablecerExcluidas() {
 
 export async function publicarAhora() {
   requireAdmin();
-  const r = await conCerrojoRedes(() => publicarSiguiente());
-  // cuenta como la publicación de hoy (para que no salga otra más tarde en automático)
-  if (r?.ok) await guardarAuto({ ultimoDia: ahoraMadrid().fecha });
+  publicarAhoraEnSegundoPlano();   // los vídeos pueden tardar unos minutos: no se espera aquí
+  await new Promise((r) => setTimeout(r, 500));
   revalidatePath('/admin/redes');
-  const msg = !r ? 'Ya se está publicando algo ahora mismo. Espera un minuto.'
-    : r.ok ? `Publicado: ${r.prenda?.name}.${r.resultados?.some((x) => x.red === 'tiktok' && x.ok) ? ' En TikTok llega como borrador: ábrelo en la app y pulsa Publicar.' : ''}`
-    : `No se ha podido publicar: ${r.error}`;
-  redirect(`/admin/redes?${r?.ok ? 'hecho' : 'fallo'}=${encodeURIComponent(msg)}#auto`);
+  redirect(`/admin/redes?hecho=${encodeURIComponent('Publicando… En uno o dos minutos lo verás en «Últimas publicaciones» y te llegará un email.')}#auto`);
 }

@@ -75,3 +75,26 @@ export async function sweep() {
     }
   }
 }
+
+// Como assemble, pero escribe directamente en un archivo (para vídeos grandes: no se cargan en memoria).
+export async function assembleToFile(id: string, total: number, dest: string, max = MAX_FILE): Promise<number> {
+  const dir = path.join(PARTS_DIR, id);
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  const out = await fs.open(dest, 'w');
+  let size = 0;
+  try {
+    for (let i = 0; i < total; i++) {
+      let b: Buffer;
+      try { b = await fs.readFile(path.join(dir, String(i).padStart(5, '0'))); }
+      catch { throw new Error(`Falta el trozo ${i + 1} de ${total}. Vuelve a intentarlo.`); }
+      size += b.length;
+      if (size > max) throw new Error(`El archivo es demasiado grande (máx. ${Math.round(max / 1048576)} MB).`);
+      await out.write(new Uint8Array(b.buffer, b.byteOffset, b.byteLength));
+    }
+  } catch (e) {
+    await out.close(); await fs.rm(dest, { force: true }); throw e;
+  }
+  await out.close();
+  await fs.rm(dir, { recursive: true, force: true });
+  return size;
+}

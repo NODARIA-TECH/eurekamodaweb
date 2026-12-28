@@ -26,17 +26,19 @@ type Meta = { pageId: string; pageName: string; pageToken: string; igId?: string
 // expira = 0: el token no caduca (o Meta no dijo cuándo). via: 'unificado' (graph.facebook.com) o 'instagram' (graph.instagram.com)
 type Insta = { igId: string; usuario: string; token: string; expira: number; renovado: number; conectado: string; via?: 'instagram' | 'unificado' };
 type TikTok = { accessToken: string; refreshToken: string; expira: number; refreshExpira: number; openId: string; nombre?: string; conectado: string };
-export type Publicacion = { at: string; productId: string; producto: string; red: 'instagram' | 'facebook' | 'tiktok'; ok: boolean; id?: string; url?: string; error?: string; auto?: boolean };
+// productId: id de la prenda, 'cola:<id>' (contenido subido) o 'look:<fecha>' (post de varias prendas). prendas: las que salen.
+export type Publicacion = { at: string; productId: string; producto: string; red: 'instagram' | 'facebook' | 'tiktok'; ok: boolean; id?: string; url?: string; error?: string; auto?: boolean; prendas?: string[] };
 // Publicación automática diaria (lib/auto-redes.ts). dias: 1 = lunes … 7 = domingo. hora: hora de Madrid.
 export type AutoCfg = {
   activo: boolean; hora: number; dias: number[]; redes: ('instagram' | 'tiktok')[];
+  relleno?: 'look' | 'prenda' | 'nada';   // si la cola de contenido está vacía: post de 3–4 prendas, una prenda o nada
   siguiente?: string;      // prenda elegida a mano para la próxima
   excluidos?: string[];    // prendas que no se publican nunca en automático
   ultimoDia?: string;      // YYYY-MM-DD (Madrid) de la última publicación automática
   fallosDia?: string; fallos?: number;   // reintentos del día si falla (máx. 3)
 };
-export const AUTO_POR_DEFECTO: AutoCfg = { activo: false, hora: 13, dias: [1, 2, 3, 4, 5, 6], redes: ['instagram', 'tiktok'] };
-type Datos = { instagram?: Insta; meta?: Meta; tiktok?: TikTok; publicaciones?: Publicacion[]; auto?: AutoCfg };
+export const AUTO_POR_DEFECTO: AutoCfg = { activo: false, hora: 13, dias: [1, 2, 3, 4, 5, 6], redes: ['instagram', 'tiktok'], relleno: 'look' };
+type Datos = { instagram?: Insta; meta?: Meta; tiktok?: TikTok; publicaciones?: Publicacion[]; auto?: AutoCfg; estilo?: { textos: string[]; at: number } };
 
 async function leer(): Promise<Datos> {
   try { return JSON.parse(await fs.readFile(FILE, 'utf8')); } catch { return {}; }
@@ -252,28 +254,61 @@ async function cuentaInstagram(d: Datos): Promise<Cuenta> {
   throw new Error('Instagram no está conectado (Panel → Redes).');
 }
 
-async function instagram(c: Cuenta, fotos: string[], texto: string): Promise<{ id: string; url?: string }> {
-  const m = { igId: c.igId };
+export type Medio = { tipo: 'foto' | 'video'; url: string; portada?: string };
+
+// Espera a que Instagram procese un contenedor (las fotos tardan segundos; los vídeos, hasta unos minutos).
+async function esperarIG(graph: Cuenta['api'], id: string, tk: string, vueltas: number, que: string) {
+  for (let i = 0; i < vueltas; i++) {
+    const r = await graph(`/${id}`, { fields: 'status_code,status', access_token: tk });
+    if (r.status_code === 'FINISHED') return;
+    if (r.status_code === 'ERROR' || r.status_code === 'EXPIRED') throw new Error(`Instagram no ha podido procesar ${que}${r.status ? ` (${r.status})` : ''}.`);
+    await sleep(5000);
+  }
+  throw new Error(`Instagram está tardando demasiado en procesar ${que}. Se volverá a intentar.`);
+}
+
+async function instagram(c: Cuenta, medios: Medio[], texto: string): Promise<{ id: string; url?: string }> {
   const graph = c.api;
   const tk = c.token;
+  const lista = medios.slice(0, 10);
+  const hayVideo = lista.some((m) => m.tipo === 'video');
   let contenedor: string;
-  if (fotos.length === 1) {
-    contenedor = (await graph(`/${m.igId}/media`, { image_url: fotos[0], caption: texto, access_token: tk }, 'POST')).id;
+  if (lista.length === 1) {
+    const m = lista[0];
+    contenedor = m.tipo === 'video'
+      ? (await graph(`/${c.igId}/media`, { media_type: 'REELS', video_url: m.url, caption: texto, share_to_feed: 'true', ...(m.portada ? { cover_url: m.portada } : {}), access_token: tk }, 'POST')).id
+      : (await graph(`/${c.igId}/media`, { image_url: m.url, caption: texto, access_token: tk }, 'POST')).id;
   } else {
     const hijos: string[] = [];
-    for (const f of fotos.slice(0, 10)) hijos.push((await graph(`/${m.igId}/media`, { image_url: f, is_carousel_item: 'true', access_token: tk }, 'POST')).id);
-    contenedor = (await graph(`/${m.igId}/media`, { media_type: 'CAROUSEL', children: hijos.join(','), caption: texto, access_token: tk }, 'POST')).id;
+    for (const m of lista) {
+      const id = (await graph(`/${c.igId}/media`, { ...(m.tipo === 'video' ? { media_type: 'VIDEO', video_url: m.url } : { image_url: m.url }), is_carousel_item: 'true', access_token: tk }, 'POST')).id;
+      if (m.tipo === 'video') await esperarIG(graph, id, tk, 72, 'el vídeo');
+      hijos.push(id);
+    }
+    contenedor = (await graph(`/${c.igId}/media`, { media_type: 'CAROUSEL', children: hijos.join(','), caption: texto, access_token: tk }, 'POST')).id;
   }
-  for (let i = 0; i < 20; i++) {   // espera a que Instagram procese las fotos
-    const st = (await graph(`/${contenedor}`, { fields: 'status_code', access_token: tk })).status_code;
-    if (st === 'FINISHED') break;
-    if (st === 'ERROR' || st === 'EXPIRED') throw new Error('Instagram no ha podido procesar las fotos.');
-    await sleep(3000);
-  }
-  const pub = await graph(`/${m.igId}/media_publish`, { creation_id: contenedor, access_token: tk }, 'POST');
+  await esperarIG(graph, contenedor, tk, hayVideo ? 72 : 20, hayVideo ? 'el vídeo' : 'las fotos');
+  const pub = await graph(`/${c.igId}/media_publish`, { creation_id: contenedor, access_token: tk }, 'POST');
   let url: string | undefined;
   try { url = (await graph(`/${pub.id}`, { fields: 'permalink', access_token: tk })).permalink; } catch {}
   return { id: pub.id, url };
+}
+
+/** Textos de las últimas publicaciones de su Instagram, para que la IA escriba con el mismo estilo (se guardan 1 semana). */
+export async function estiloInstagram(): Promise<string[]> {
+  const d = await leer();
+  if (d.estilo && Date.now() - d.estilo.at < 7 * 864e5) return d.estilo.textos;
+  try {
+    const c = await cuentaInstagram(d);
+    const r = await c.api(`/${c.igId}/media`, { fields: 'caption,timestamp', limit: '15', access_token: c.token });
+    const textos = (r.data || []).map((x: any) => String(x.caption || '').trim()).filter((t: string) => t.length > 20).slice(0, 10);
+    const fresco = await leer();
+    fresco.estilo = { textos, at: Date.now() };
+    await guardar(fresco);
+    return textos;
+  } catch {
+    return d.estilo?.textos || [];
+  }
 }
 
 async function facebook(m: Meta, fotos: string[], texto: string): Promise<{ id: string; url?: string }> {
@@ -292,9 +327,19 @@ async function facebook(m: Meta, fotos: string[], texto: string): Promise<{ id: 
   return { id, url: `https://www.facebook.com/${id}` };
 }
 
-async function tiktok(fotos: string[], titulo: string, texto: string): Promise<{ id: string }> {
+async function tiktok(medios: Medio[], titulo: string, texto: string): Promise<{ id: string; video?: boolean }> {
   const tk = await tokenTikTokVigente();
-  const r = await fetch(`${TIKTOK_API()}/v2/post/publish/content/init/`, {
+  const video = medios.find((m) => m.tipo === 'video');
+  const fotos = medios.filter((m) => m.tipo === 'foto').map((m) => m.url);
+  // Vídeo: llega a la bandeja de TikTok (borrador); el texto se pega allí al publicar.
+  const r = video
+    ? await fetch(`${TIKTOK_API()}/v2/post/publish/inbox/video/init/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ source_info: { source: 'PULL_FROM_URL', video_url: video.url } }),
+        signal: AbortSignal.timeout(30000),
+      })
+    : await fetch(`${TIKTOK_API()}/v2/post/publish/content/init/`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json; charset=UTF-8' },
     body: JSON.stringify({
@@ -310,25 +355,31 @@ async function tiktok(fotos: string[], titulo: string, texto: string): Promise<{
     if (c === 'url_ownership_unverified') throw new Error('TikTok aún no tiene verificado el dominio eurekamoda.com (paso del portal de desarrolladores de TikTok).');
     throw new Error(j?.error?.message || c || `TikTok respondió ${r.status}`);
   }
-  return { id: j?.data?.publish_id };
+  return { id: j?.data?.publish_id, video: !!video };
 }
 
 export type ResultadoRed = { red: Publicacion['red']; ok: boolean; url?: string; error?: string; nota?: string };
 
 export async function publicar(p: { id: string; name: string }, srcs: string[], texto: string, redes: Publicacion['red'][], opts: { auto?: boolean } = {}): Promise<ResultadoRed[]> {
+  return publicarMedios(p, srcs.map((s) => ({ tipo: 'foto' as const, url: fotoRedes(s) })), texto, redes, opts);
+}
+
+/** Publica fotos y/o vídeos (ya como URL públicas) en las redes indicadas. */
+export async function publicarMedios(p: { id: string; name: string }, medios: Medio[], texto: string, redes: Publicacion['red'][], opts: { auto?: boolean; prendas?: string[] } = {}): Promise<ResultadoRed[]> {
   const d = await leer();
-  const fotos = srcs.map(fotoRedes);
+  const fotos = medios;
   const out: ResultadoRed[] = [];
   for (const red of redes) {
     try {
       if (red === 'facebook' && !d.meta) throw new Error('Facebook no está conectado (Panel → Redes).');
-      const r: { id: string; url?: string } = red === 'instagram' ? await instagram(await cuentaInstagram(d), fotos, texto) : red === 'facebook' ? await facebook(d.meta!, fotos, texto) : await tiktok(fotos, p.name, texto);
-      out.push({ red, ok: true, url: r.url, nota: red === 'tiktok' ? 'Llega como borrador a la app de TikTok: ábrela y confirma la publicación.' : undefined });
-      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: true, id: r.id, url: r.url, ...(opts.auto ? { auto: true } : {}) });
+      if (red === 'facebook' && fotos.some((m) => m.tipo === 'video')) throw new Error('Los vídeos no se publican en Facebook desde la web.');
+      const r: { id: string; url?: string; video?: boolean } = red === 'instagram' ? await instagram(await cuentaInstagram(d), fotos, texto) : red === 'facebook' ? await facebook(d.meta!, fotos.map((m) => m.url), texto) : await tiktok(fotos, p.name, texto);
+      out.push({ red, ok: true, url: r.url, nota: red === 'tiktok' ? (r.video ? 'El vídeo llega a la bandeja de TikTok: ábrelo, pega el texto y publica.' : 'Llega como borrador a la app de TikTok: ábrela y confirma la publicación.') : undefined });
+      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: true, id: r.id, url: r.url, ...(opts.auto ? { auto: true } : {}), ...(opts.prendas?.length ? { prendas: opts.prendas } : {}) });
     } catch (e: any) {
       const error = e?.message || String(e);
       out.push({ red, ok: false, error });
-      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: false, error, ...(opts.auto ? { auto: true } : {}) });
+      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: false, error, ...(opts.auto ? { auto: true } : {}), ...(opts.prendas?.length ? { prendas: opts.prendas } : {}) });
     }
   }
   const fresco = await leer();   // por si se renovó el token de TikTok (o cambió la config) mientras tanto: se conserva lo demás

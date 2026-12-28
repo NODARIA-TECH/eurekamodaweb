@@ -23,6 +23,7 @@ async function leerFoto(src: string): Promise<string | null> {
     let buf: Buffer | null = null;
     const media = /^\/media\/([\w.-]+)$/.exec(src);
     if (media) buf = await fs.readFile(path.join(UPLOAD_DIR, media[1]));
+    else if (src.startsWith('archivo:') && path.resolve(src.slice(8)).startsWith(path.join(process.cwd(), 'data', 'redes') + path.sep)) buf = await fs.readFile(path.resolve(src.slice(8)));   // fotograma de un vídeo
     else if (/^\/(img|uploads)\/[\w\-./%]+$/.test(src) && !src.includes('..')) buf = await fs.readFile(path.join(process.cwd(), 'public', decodeURIComponent(src)));
     else if (/^https?:\/\//.test(src)) {
       const r = await fetch(src, { signal: AbortSignal.timeout(10000) });
@@ -102,5 +103,63 @@ export async function describirPrenda(p: Product, categoria?: string): Promise<R
     return { ok: true, descripcion, caption: String(o.caption || '').trim(), colores: Array.isArray(o.colores) ? o.colores.map(String).slice(0, 8) : [] };
   } catch {
     return { ok: false, error: 'La IA no ha devuelto un texto válido. Vuelve a intentarlo.' };
+  }
+}
+
+/* ------------------------------ Texto para un post (vídeo, fotos o look de varias prendas) ------------------------------ */
+const INSTRUCCIONES_POST = `Eres quien lleva el Instagram y el TikTok de EUREKA, una tienda de moda de mujer en Écija (Sevilla) con tienda física en ${TITULAR.domicilio} y tienda online eurekamoda.com.
+
+Te paso imágenes de una publicación (fotos o fotogramas de un vídeo), los datos de las prendas que salen y, a veces, una nota de la dueña con lo que quiere contar. Escribe el texto (caption) de la publicación.
+
+Cómo escribir:
+- Si te paso textos de publicaciones anteriores de la cuenta, IMITA SU ESTILO: tono, largo, forma de saludar, uso de emojis, mayúsculas, si ponen precios o no, y sus hashtags habituales. Es lo más importante.
+- Si no hay ejemplos: tono cálido y cercano, con buena vibra, en español de España, 2–4 frases con gancho y 2–5 emojis, sin sonar a anuncio exagerado.
+- Si hay nota de la dueña, el texto gira en torno a eso.
+- Nombra las prendas por su nombre. Puedes poner precios y tallas si te los paso.
+- Cierra diciendo que está en la tienda de Écija y en eurekamoda.com.
+- Termina con 5–8 hashtags (incluye #eurekamoda y #ecija).
+- Describe solo lo que se ve o te digo. No inventes descuentos, tejidos, fechas ni envíos gratis.
+- Responde SOLO con un objeto JSON válido: {"caption": "..."}. Nada más.`;
+
+export type PrendaPost = { nombre: string; precio?: number; tallas?: string[]; colores?: string[]; categoria?: string; descripcion?: string };
+
+export async function escribirPost(o: { tipo: 'video' | 'mixto' | 'fotos' | 'look'; imagenes: string[]; prendas: PrendaPost[]; nota?: string; ejemplos?: string[] }): Promise<{ ok: true; caption: string } | { ok: false; error: string }> {
+  if (!iaConfigurada()) return { ok: false, error: 'Falta poner ANTHROPIC_API_KEY en el .env del servidor.' };
+  const fotos = (await Promise.all(o.imagenes.slice(0, 6).map(leerFoto))).filter((x): x is string => !!x);
+  const datos = [
+    o.tipo === 'video' ? 'Tipo: vídeo (reel). Las imágenes son fotogramas del vídeo.' : o.tipo === 'mixto' ? 'Tipo: carrusel con vídeo y fotos. Algunas imágenes son fotogramas del vídeo.' : o.tipo === 'look' ? 'Tipo: carrusel de fotos con varias prendas (un post de novedades/looks).' : 'Tipo: post de fotos.',
+    o.nota ? `Nota de la dueña (lo que quiere contar): ${o.nota}` : '',
+    o.prendas.length ? 'Prendas que salen:\n' + o.prendas.map((p) => `- ${p.nombre}${p.precio ? ` · ${(p.precio / 100).toFixed(2).replace('.', ',')} €` : ''}${p.tallas?.length ? ` · tallas ${p.tallas.join(', ')}` : ''}${p.colores?.length ? ` · colores ${p.colores.join(', ')}` : ''}${p.categoria ? ` · ${p.categoria}` : ''}${p.descripcion ? ` · ${p.descripcion.slice(0, 200)}` : ''}`).join('\n') : 'No me dicen qué prendas salen: habla de lo que se ve.',
+    o.ejemplos?.length ? 'Textos de publicaciones anteriores de la cuenta (imita su estilo):\n' + o.ejemplos.slice(0, 8).map((t, i) => `--- Ejemplo ${i + 1} ---\n${t.slice(0, 900)}`).join('\n') : '',
+  ].filter(Boolean).join('\n\n');
+  let res: Response;
+  try {
+    res = await fetch((process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com').replace(/\/+$/, '') + '/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODELO(), max_tokens: 1200, system: INSTRUCCIONES_POST,
+        messages: [{ role: 'user', content: [...fotos.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: datos }] }],
+      }),
+      signal: AbortSignal.timeout(90000),
+    });
+  } catch (e: any) {
+    return { ok: false, error: 'No se ha podido conectar con la IA: ' + (e?.message || e) };
+  }
+  const j: any = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = j?.error?.message || `error ${res.status}`;
+    if (res.status === 401) return { ok: false, error: 'La clave ANTHROPIC_API_KEY no es válida.' };
+    if (/credit|billing|balance/i.test(msg)) return { ok: false, error: 'La cuenta de la IA no tiene saldo (console.anthropic.com → Billing).' };
+    return { ok: false, error: 'La IA ha respondido con un error: ' + msg };
+  }
+  const texto = (j?.content || []).filter((b: any) => b?.type === 'text').map((b: any) => b.text).join('\n');
+  const m = texto.match(/\{[\s\S]*\}/);
+  try {
+    const caption = String(JSON.parse(m ? m[0] : texto).caption || '').trim();
+    if (!caption) throw new Error('vacío');
+    return { ok: true, caption: caption.slice(0, 2200) };
+  } catch {
+    return { ok: false, error: 'La IA no ha devuelto un texto válido.' };
   }
 }

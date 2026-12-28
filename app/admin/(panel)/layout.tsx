@@ -28,6 +28,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <Link href="/admin/etiquetas">Etiquetas</Link>
           <Link href="/admin/facturascripts">FacturaScripts</Link>
           <Link href="/admin/redes">Redes</Link>
+          <Link href="/admin/redes/contenido">📲 Contenido redes</Link>
           <Link href="/admin/categorias">Categorías</Link>
           <Link href="/admin/pedidos">Pedidos</Link>
           <Link href="/admin/clientes">Clientes</Link>

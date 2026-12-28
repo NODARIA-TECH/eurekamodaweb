@@ -1,5 +1,6 @@
 import { estadoRedes, renovarInstagram, leerAuto } from '@/lib/redes';
-import { siguientePrenda, candidatas, fotosDe, nombreDia, ahoraMadrid } from '@/lib/auto-redes';
+import { siguientePrenda, candidatas, fotosDe, nombreDia, ahoraMadrid, prendasLook } from '@/lib/auto-redes';
+import { siguienteDeCola, listarCola, prendasDe, etiqueta } from '@/lib/contenido';
 import { iaConfigurada } from '@/lib/ia';
 import { productImg } from '@/lib/data';
 import { siteUrl } from '@/lib/seo';
@@ -16,7 +17,10 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
   await renovarInstagram();
   const e = await estadoRedes();
   const auto = await leerAuto();
-  const [prox, lista] = await Promise.all([siguientePrenda(auto), candidatas(auto)]);
+  const [prox, lista, look, deCola, cola] = await Promise.all([siguientePrenda(auto), candidatas(auto), prendasLook(auto), siguienteDeCola(), listarCola()]);
+  const enCola = cola.filter((x) => x.estado === 'listo' || x.estado === 'procesando').length;
+  const relleno = auto.relleno || 'look';
+  const nombreCola = deCola ? etiqueta(deCola, await prendasDe(deCola.productos)) : '';
   const hoy = ahoraMadrid();
   const conectadas = { instagram: !!e.instagram && !e.instagram.caducada, tiktok: !!e.tiktok && !e.tiktok.caducada };
   const proxDia = (() => {
@@ -43,8 +47,8 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
         <h2>🤖 Publicación automática</h2>
         <p className="adm-help">
           {auto.activo
-            ? <>Activada. {proxDia ? <>Próxima publicación: <b>{proxDia}</b>.</> : 'No hay ningún día marcado.'} Elige la prenda sola (primero las novedades que aún no han salido; luego va rotando) y {iaConfigurada() ? 'la IA escribe el texto mirando las fotos' : <>escribe el texto con una plantilla (con <code>ANTHROPIC_API_KEY</code> lo escribiría la IA mirando las fotos)</>}. Te llega un email con el enlace.</>
-            : 'Desactivada. Actívala y la web publicará sola una prenda al día en Instagram (y dejará el borrador listo en TikTok).'}
+            ? <>Activada. {proxDia ? <>Próxima publicación: <b>{proxDia}</b>.</> : 'No hay ningún día marcado.'} Sale lo primero de tu <a href="/admin/redes/contenido">📲 contenido para redes</a> ({enCola} en cola); si no hay nada, {relleno === 'look' ? 'un post con 3–4 prendas' : relleno === 'prenda' ? 'una prenda' : 'no se publica'}. {iaConfigurada() ? 'La IA escribe el texto con el estilo de tu Instagram' : <>El texto sale de una plantilla (con <code>ANTHROPIC_API_KEY</code> lo escribiría la IA con tu estilo)</>}. Te llega un email con el enlace.</>
+            : <>Desactivada. Actívala y cada día se publicará lo que subas en <a href="/admin/redes/contenido">📲 Contenido redes</a> (vídeos y fotos) o, si no hay nada, un post con varias prendas.</>}
         </p>
         <form action={guardarAutomatico} className="auto-form">
           <label className="auto-on"><input type="checkbox" name="activo" defaultChecked={auto.activo} /> <b>Publicar sola cada día</b></label>
@@ -54,6 +58,13 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
           <fieldset><legend>Días</legend>
             {[1, 2, 3, 4, 5, 6, 7].map((d) => <label key={d}><input type="checkbox" name="dias" value={d} defaultChecked={auto.dias.includes(d)} /> {nombreDia(d).slice(0, 3)}</label>)}
           </fieldset>
+          <label>Si no hay nada en la cola
+            <select name="relleno" defaultValue={relleno}>
+              <option value="look">Post con 3–4 prendas</option>
+              <option value="prenda">Una prenda</option>
+              <option value="nada">No publicar</option>
+            </select>
+          </label>
           <fieldset><legend>Dónde</legend>
             <label><input type="checkbox" name="redes" value="instagram" defaultChecked={auto.redes.includes('instagram')} /> Instagram{!conectadas.instagram && <small> (sin conectar)</small>}</label>
             <label><input type="checkbox" name="redes" value="tiktok" defaultChecked={auto.redes.includes('tiktok')} /> TikTok <small>{conectadas.tiktok ? '(borrador: se confirma en la app)' : '(sin conectar)'}</small></label>
@@ -62,8 +73,26 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
         </form>
 
         <div className="auto-prox">
-          <h3>Próxima prenda</h3>
-          {prox ? (
+          <h3>Lo próximo que sale</h3>
+          {deCola ? (
+            <div className="auto-prenda">
+              {deCola.piezas[0]?.tipo === 'foto' ? <img src={productImg(deCola.piezas[0].src, 160, 200)} alt="" /> : deCola.piezas[0]?.tipo === 'video' && deCola.piezas[0].frames[0] ? <img src={`/redes/video/${deCola.id}/${deCola.piezas[0].frames[0]}`} alt="" /> : <span className="cc-prep">🎬</span>}
+              <div>
+                <b>📲 {nombreCola}</b>
+                <p className="adm-help">De tu contenido para redes. <a href="/admin/redes/contenido">Ver o cambiar el texto</a></p>
+                <div className="redes-btns"><form action={publicarAhora}><BotonEnviar className="btn-sm gold" pendiente="Empezando…">Publicar ahora</BotonEnviar></form></div>
+              </div>
+            </div>
+          ) : relleno === 'look' && look.length >= 2 ? (
+            <div className="auto-prenda">
+              <div className="auto-look">{look.map((p) => <img key={p.id} src={productImg(fotosDe(p)[0], 120, 150)} alt={p.name} title={p.name} />)}</div>
+              <div>
+                <b>Post de {look.length} prendas</b>
+                <p className="adm-help">{look.map((p) => p.name).join(' · ')}. No hay nada en tu <a href="/admin/redes/contenido">contenido para redes</a>, así que sale esto.</p>
+                <div className="redes-btns"><form action={publicarAhora}><BotonEnviar className="btn-sm gold" pendiente="Empezando…">Publicar ahora</BotonEnviar></form>{prox && <form action={saltarPrenda.bind(null, prox.id)}><button className="btn-sm ghost" title="No publicar la primera en automático">Saltar «{prox.name}»</button></form>}</div>
+              </div>
+            </div>
+          ) : relleno === 'nada' ? <p className="adm-help">No hay nada en tu <a href="/admin/redes/contenido">contenido para redes</a>: hasta que subas algo, no se publica.</p> : prox ? (
             <div className="auto-prenda">
               <img src={productImg(fotosDe(prox)[0], 160, 200)} alt="" />
               <div>
@@ -76,9 +105,9 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
               </div>
             </div>
           ) : <p className="adm-help">No hay prendas para publicar: necesitan foto subida, precio y stock.</p>}
-          {lista.length > 1 && (
+          {!deCola && relleno !== 'nada' && lista.length > 1 && (
             <form action={elegirSiguiente} className="auto-elegir">
-              <label>Elegir otra para la próxima
+              <label>{relleno === 'look' ? 'Que salga sí o sí en el próximo' : 'Elegir otra para la próxima'}
                 <select name="id" defaultValue={auto.siguiente || ''}>
                   <option value="">— que la elija la web —</option>
                   {lista.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -167,7 +196,7 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
             {e.publicaciones.map((x, i) => (
               <tr key={i}>
                 <td>{fecha(x.at)}</td>
-                <td><a href={`/admin/productos/${x.productId}`}>{x.producto}</a>{x.auto && <small className="adm-help" title="Publicación automática"> 🤖</small>}</td>
+                <td><a href={x.productId.startsWith('cola:') ? '/admin/redes/contenido' : x.productId.startsWith('look:') ? (x.prendas?.[0] ? `/admin/productos/${x.prendas[0]}` : '/admin/redes') : `/admin/productos/${x.productId}`}>{x.producto}</a>{x.auto && <small className="adm-help" title="Publicación automática"> 🤖</small>}</td>
                 <td>{NOMBRE[x.red]}</td>
                 <td>{x.ok ? (x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">✓ Ver</a> : '✓') : <span className="adm-err">✗ {x.error}</span>}</td>
               </tr>

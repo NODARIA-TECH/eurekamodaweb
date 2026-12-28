@@ -6,7 +6,8 @@ import path from 'path';
 import type { Product } from './types';
 import { listProducts, listCategories, shownInShop } from './store';
 import { describirPrenda, iaConfigurada } from './ia';
-import { estadoRedes, leerAuto, guardarAuto, publicar, todasPublicaciones, type AutoCfg, type ResultadoRed } from './redes';
+import { estadoRedes, leerAuto, guardarAuto, publicar, publicarMedios, fotoRedes, todasPublicaciones, type AutoCfg, type ResultadoRed } from './redes';
+import { siguienteDeCola, publicarItem, escribirTexto, retomarPendientes, limpiarContenido } from './contenido';
 import { sendMail, mailConfigured } from './mailer';
 import { shopEmail } from './order-emails';
 import { siteUrl } from './seo';
@@ -27,13 +28,16 @@ export function ahoraMadrid(d = new Date()) {
 export const fotosDe = (p: Product) =>
   Array.from(new Set([p.image, ...(p.images || []), ...Object.values(p.colorImages || {})])).filter((f) => /^\/(media|img)\//.test(f || '')).slice(0, 6);
 
+// Categorías que no salen solas en los posts de prendas (no son ropa). Se pueden subir igual en «Contenido redes».
+export const FUERA_DE_AUTO = ['ambientadores'];
+
 const conStock = (p: Product) => (p.variants?.length ? p.variants.some((v) => v.stock > 0) : p.stock > 0);
 
 /** Prendas que se pueden publicar: se ven en la tienda, tienen stock y foto, y no están excluidas. */
 export async function candidatas(cfg?: AutoCfg): Promise<Product[]> {
   const c = cfg || (await leerAuto());
   const fuera = new Set(c.excluidos || []);
-  return (await listProducts()).filter((p) => shownInShop(p) && conStock(p) && fotosDe(p).length > 0 && !fuera.has(p.id));
+  return (await listProducts()).filter((p) => shownInShop(p) && conStock(p) && fotosDe(p).length > 0 && !fuera.has(p.id) && !FUERA_DE_AUTO.includes(p.category));
 }
 
 /**
@@ -41,16 +45,28 @@ export async function candidatas(cfg?: AutoCfg): Promise<Product[]> {
  * si ya se publicaron todas, la que lleva más tiempo sin salir.
  */
 export async function siguientePrenda(cfg?: AutoCfg): Promise<Product | null> {
+  return (await ordenPrendas(cfg))[0] || null;
+}
+
+/** Prendas en el orden en que tocan: la elegida a mano, las novedades nunca publicadas y luego las que llevan más sin salir. */
+export async function ordenPrendas(cfg?: AutoCfg): Promise<Product[]> {
   const c = cfg || (await leerAuto());
   const lista = await candidatas(c);
-  if (!lista.length) return null;
-  const fijada = c.siguiente && lista.find((p) => p.id === c.siguiente);
-  if (fijada) return fijada;
   const ultima = new Map<string, string>();
-  for (const x of await todasPublicaciones()) if (x.ok && (!ultima.has(x.productId) || x.at > ultima.get(x.productId)!)) ultima.set(x.productId, x.at);
+  for (const x of await todasPublicaciones()) {
+    if (!x.ok) continue;
+    for (const id of x.prendas?.length ? x.prendas : [x.productId]) if (!ultima.has(id) || x.at > ultima.get(id)!) ultima.set(id, x.at);
+  }
   const nunca = lista.filter((p) => !ultima.has(p.id)).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  if (nunca.length) return nunca[0];
-  return lista.sort((a, b) => ultima.get(a.id)!.localeCompare(ultima.get(b.id)!))[0];
+  const ya = lista.filter((p) => ultima.has(p.id)).sort((a, b) => ultima.get(a.id)!.localeCompare(ultima.get(b.id)!));
+  const orden = [...nunca, ...ya];
+  const fijada = c.siguiente ? orden.find((p) => p.id === c.siguiente) : undefined;
+  return fijada ? [fijada, ...orden.filter((p) => p !== fijada)] : orden;
+}
+
+/** Las 3–4 prendas del próximo post de varias prendas (si no hay contenido en la cola). */
+export async function prendasLook(cfg?: AutoCfg): Promise<Product[]> {
+  return (await ordenPrendas(cfg)).slice(0, 4);
 }
 
 const eur = (c: number) => (c / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
@@ -69,13 +85,51 @@ export async function textoPara(p: Product): Promise<{ texto: string; ia: boolea
   };
 }
 
-export type ResultadoAuto = { ok: boolean; error?: string; prenda?: { id: string; name: string }; resultados?: ResultadoRed[]; ia?: boolean };
+export type ResultadoAuto = { ok: boolean; error?: string; prenda?: { id: string; name: string }; resultados?: ResultadoRed[]; ia?: boolean; texto?: string; que?: 'cola' | 'look' | 'prenda' };
 
-/** Publica ya la siguiente prenda en las redes elegidas y conectadas. */
+export async function redesListas(cfg: AutoCfg) {
+  const e = await estadoRedes();
+  return cfg.redes.filter((r) => (r === 'instagram' ? e.instagram && !e.instagram.caducada : e.tiktok && !e.tiktok.caducada));
+}
+
+/**
+ * Publica lo que toca hoy: lo primero de la cola de contenido (vídeos y fotos subidos por la tienda);
+ * si está vacía, según «relleno»: un post de 3–4 prendas, una prenda, o nada.
+ */
+export async function publicarLoDeHoy(): Promise<ResultadoAuto | null> {
+  const cfg = await leerAuto();
+  const redes = await redesListas(cfg);
+  if (!redes.length) return { ok: false, error: 'No hay ninguna de las redes elegidas conectada (Panel → Redes).' };
+  const it = await siguienteDeCola();
+  if (it) {
+    const r = await publicarItem(it.id, redes, { auto: true });
+    return { ok: r.ok, error: r.error, prenda: { id: 'cola:' + it.id, name: r.nombre || 'Contenido' }, resultados: r.resultados, texto: r.texto, que: 'cola' };
+  }
+  const relleno = cfg.relleno || 'look';
+  if (relleno === 'nada') return null;
+  if (relleno === 'prenda') return { ...(await publicarSiguiente()), que: 'prenda' };
+  return publicarLook(cfg, redes);
+}
+
+/** Post de 3–4 prendas: carrusel con la foto principal de cada una (y una segunda si son pocas). */
+export async function publicarLook(cfg: AutoCfg, redes: ('instagram' | 'tiktok')[]): Promise<ResultadoAuto> {
+  const prendas = await prendasLook(cfg);
+  if (prendas.length < 2) return { ...(await publicarSiguiente()), que: 'prenda' };
+  const fotos: string[] = prendas.map((p) => fotosDe(p)[0]);
+  for (const p of prendas) if (fotos.length < 6 && fotosDe(p)[1]) fotos.push(fotosDe(p)[1]);
+  const ids = prendas.map((p) => p.id);
+  const t = await escribirTexto({ id: 'look', piezas: fotos.map((src) => ({ tipo: 'foto' as const, src })), productos: ids }, 'look');
+  const nombre = `Post de ${prendas.length} prendas · ${prendas[0].name} y ${prendas.length - 1} más`;
+  const resultados = await publicarMedios({ id: 'look:' + new Date().toISOString().slice(0, 10), name: nombre }, fotos.map((src) => ({ tipo: 'foto' as const, url: fotoRedes(src) })), t.texto, redes, { auto: true, prendas: ids });
+  const ok = resultados.some((r) => r.ok);
+  if (ok && cfg.siguiente && ids.includes(cfg.siguiente)) await guardarAuto({ siguiente: undefined });
+  return { ok, prenda: { id: 'look', name: nombre }, resultados, ia: t.ia, texto: t.texto, que: 'look', error: ok ? undefined : resultados.map((r) => `${r.red}: ${r.error}`).join(' · ') };
+}
+
+/** Publica ya la siguiente prenda (una sola) en las redes elegidas y conectadas. */
 export async function publicarSiguiente(): Promise<ResultadoAuto> {
   const cfg = await leerAuto();
-  const e = await estadoRedes();
-  const redes = cfg.redes.filter((r) => (r === 'instagram' ? e.instagram && !e.instagram.caducada : e.tiktok && !e.tiktok.caducada));
+  const redes = await redesListas(cfg);
   if (!redes.length) return { ok: false, error: 'No hay ninguna de las redes elegidas conectada (Panel → Redes).' };
   const p = await siguientePrenda(cfg);
   if (!p) return { ok: false, error: 'No hay ninguna prenda para publicar (necesitan foto, precio y stock).' };
@@ -83,9 +137,10 @@ export async function publicarSiguiente(): Promise<ResultadoAuto> {
   const resultados = await publicar({ id: p.id, name: p.name }, fotosDe(p), texto, redes, { auto: true });
   const ok = resultados.some((r) => r.ok);
   if (ok && cfg.siguiente === p.id) await guardarAuto({ siguiente: undefined });
-  return { ok, prenda: { id: p.id, name: p.name }, resultados, ia, error: ok ? undefined : resultados.map((r) => `${r.red}: ${r.error}`).join(' · ') };
+  return { ok, prenda: { id: p.id, name: p.name }, resultados, ia, texto, error: ok ? undefined : resultados.map((r) => `${r.red}: ${r.error}`).join(' · ') };
 }
 
+export async function avisarPublicacion(r: ResultadoAuto, ultimoIntento = true) { return avisar(r, ultimoIntento); }
 async function avisar(r: ResultadoAuto, ultimoIntento: boolean) {
   if (!mailConfigured() || !shopEmail()) return;
   const base = siteUrl();
@@ -94,11 +149,12 @@ async function avisar(r: ResultadoAuto, ultimoIntento: boolean) {
   if (!ok && !ultimoIntento) return;   // solo se avisa del fallo cuando ya no quedan reintentos
   const titulo = ok ? `📸 Publicado hoy: ${r.prenda?.name}` : '⚠️ Hoy no se ha podido publicar en redes';
   const cuerpo = ok ? lineas : [r.error || 'Error desconocido', ...lineas];
+  if (ok && r.texto && r.resultados?.some((x) => x.red === 'tiktok' && x.ok)) cuerpo.push(`Texto para pegar en TikTok:\n${r.texto}`);
   await sendMail({
     to: shopEmail(),
     subject: `${titulo} · EUREKA`,
-    text: `${titulo}\n\n${cuerpo.join('\n')}\n\nPublicación automática diaria. Cambiar hora, días o la próxima prenda: ${base}/admin/redes`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#2A2018"><h2 style="font-weight:normal">${titulo.replace(/</g, '&lt;')}</h2><ul style="line-height:1.6">${cuerpo.map((l) => `<li>${l.replace(/</g, '&lt;').replace(/(https:\/\/\S+)/g, '<a href="$1">ver</a>')}</li>`).join('')}</ul><p style="font-size:13px;color:#8C7E6A">Publicación automática diaria. <a href="${base}/admin/redes">Cambiar hora, días o la próxima prenda</a>.</p></div>`,
+    text: `${titulo}\n\n${cuerpo.join('\n')}\n\nPublicación en redes de la web. Cambiar hora, días o lo próximo que sale: ${base}/admin/redes`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#2A2018"><h2 style="font-weight:normal">${titulo.replace(/</g, '&lt;')}</h2><ul style="line-height:1.6">${cuerpo.map((l) => `<li style="white-space:pre-wrap">${l.replace(/</g, '&lt;').replace(/(https:\/\/\S+)/g, '<a href="$1">ver</a>')}</li>`).join('')}</ul><p style="font-size:13px;color:#8C7E6A">Publicación en redes de la web. <a href="${base}/admin/redes">Cambiar hora, días o lo próximo que sale</a>.</p></div>`,
   }).catch(() => {});
 }
 
@@ -118,6 +174,8 @@ export async function conCerrojoRedes<T>(fn: () => Promise<T>): Promise<T | null
 
 /** Llamado cada 20 min: publica si hoy toca, ya es la hora y aún no se ha publicado. Hasta 3 intentos al día. */
 export async function revisarPublicacionDiaria(): Promise<ResultadoAuto | null> {
+  await retomarPendientes().catch(() => undefined);
+  limpiarContenido().catch(() => undefined);
   const cfg = await leerAuto();
   if (!cfg.activo) return null;
   const { fecha, dia, hora } = ahoraMadrid();
@@ -125,11 +183,22 @@ export async function revisarPublicacionDiaria(): Promise<ResultadoAuto | null> 
   const fallos = cfg.fallosDia === fecha ? cfg.fallos || 0 : 0;
   if (fallos >= 3) return null;
   return conCerrojoRedes(async () => {
-    const r = await publicarSiguiente();
+    const r = await publicarLoDeHoy();
+    if (!r) { await guardarAuto({ ultimoDia: fecha }); return null; }   // cola vacía y «no publicar nada»
     if (r.ok) await guardarAuto({ ultimoDia: fecha, fallosDia: undefined, fallos: 0 });
     else await guardarAuto({ fallosDia: fecha, fallos: fallos + 1 });
     await avisar(r, r.ok || fallos + 1 >= 3);
     console.log(`[redes] Publicación automática ${r.ok ? 'hecha' : 'fallida'}: ${r.prenda?.name || ''} ${r.error || ''}`);
     return r;
   });
+}
+
+/** «Publicar ahora» del panel: lo mismo que la diaria pero en el momento, en segundo plano (los vídeos tardan). */
+export function publicarAhoraEnSegundoPlano() {
+  conCerrojoRedes(async () => {
+    const r = await publicarLoDeHoy();
+    if (r?.ok) await guardarAuto({ ultimoDia: ahoraMadrid().fecha });
+    if (r) await avisar(r, true);
+    return r;
+  }).catch((e) => console.error('[redes] Publicar ahora:', e?.message));
 }
