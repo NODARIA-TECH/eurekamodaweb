@@ -1282,3 +1282,22 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 .reserva-aviso{background:#fbf6ea;border-color:#e6d3a8}
 .reserva-aviso p{margin:6px 0 0;font-size:.88rem;line-height:1.5}
 .reserva-aviso.caducada{background:#fdf0ec;border-color:#efc2b6}
+
+/* ---------- Panel · publicación automática en redes ---------- */
+.auto-redes{margin-bottom:18px}
+.auto-form{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;margin:12px 0 4px}
+.auto-form label{display:flex;align-items:center;gap:6px;font-size:.88rem}
+.auto-form select{padding:6px 8px;border:1px solid var(--hair-2);border-radius:8px;font:inherit}
+.auto-form fieldset{border:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.auto-form legend{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:0;margin-bottom:4px;width:100%}
+.auto-form small{color:var(--muted)}
+.auto-on{font-size:.95rem!important}
+.auto-prox{border-top:1px solid var(--hair);margin-top:16px;padding-top:14px}
+.auto-prox h3{font-size:1rem;margin:0 0 10px}
+.auto-prenda{display:flex;gap:14px;align-items:flex-start}
+.auto-prenda img{width:80px;height:100px;object-fit:cover;border-radius:10px;border:1px solid var(--hair)}
+.auto-prenda .adm-help{margin:4px 0 8px}
+.auto-elegir{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.auto-elegir label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+.auto-elegir select{padding:6px 8px;border:1px solid var(--hair-2);border-radius:8px;font:inherit;max-width:320px}
+.linklike{background:none;border:none;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}

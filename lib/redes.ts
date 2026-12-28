@@ -26,8 +26,17 @@ type Meta = { pageId: string; pageName: string; pageToken: string; igId?: string
 // expira = 0: el token no caduca (o Meta no dijo cuándo). via: 'unificado' (graph.facebook.com) o 'instagram' (graph.instagram.com)
 type Insta = { igId: string; usuario: string; token: string; expira: number; renovado: number; conectado: string; via?: 'instagram' | 'unificado' };
 type TikTok = { accessToken: string; refreshToken: string; expira: number; refreshExpira: number; openId: string; nombre?: string; conectado: string };
-export type Publicacion = { at: string; productId: string; producto: string; red: 'instagram' | 'facebook' | 'tiktok'; ok: boolean; id?: string; url?: string; error?: string };
-type Datos = { instagram?: Insta; meta?: Meta; tiktok?: TikTok; publicaciones?: Publicacion[] };
+export type Publicacion = { at: string; productId: string; producto: string; red: 'instagram' | 'facebook' | 'tiktok'; ok: boolean; id?: string; url?: string; error?: string; auto?: boolean };
+// Publicación automática diaria (lib/auto-redes.ts). dias: 1 = lunes … 7 = domingo. hora: hora de Madrid.
+export type AutoCfg = {
+  activo: boolean; hora: number; dias: number[]; redes: ('instagram' | 'tiktok')[];
+  siguiente?: string;      // prenda elegida a mano para la próxima
+  excluidos?: string[];    // prendas que no se publican nunca en automático
+  ultimoDia?: string;      // YYYY-MM-DD (Madrid) de la última publicación automática
+  fallosDia?: string; fallos?: number;   // reintentos del día si falla (máx. 3)
+};
+export const AUTO_POR_DEFECTO: AutoCfg = { activo: false, hora: 13, dias: [1, 2, 3, 4, 5, 6], redes: ['instagram', 'tiktok'] };
+type Datos = { instagram?: Insta; meta?: Meta; tiktok?: TikTok; publicaciones?: Publicacion[]; auto?: AutoCfg };
 
 async function leer(): Promise<Datos> {
   try { return JSON.parse(await fs.readFile(FILE, 'utf8')); } catch { return {}; }
@@ -306,7 +315,7 @@ async function tiktok(fotos: string[], titulo: string, texto: string): Promise<{
 
 export type ResultadoRed = { red: Publicacion['red']; ok: boolean; url?: string; error?: string; nota?: string };
 
-export async function publicar(p: { id: string; name: string }, srcs: string[], texto: string, redes: Publicacion['red'][]): Promise<ResultadoRed[]> {
+export async function publicar(p: { id: string; name: string }, srcs: string[], texto: string, redes: Publicacion['red'][], opts: { auto?: boolean } = {}): Promise<ResultadoRed[]> {
   const d = await leer();
   const fotos = srcs.map(fotoRedes);
   const out: ResultadoRed[] = [];
@@ -315,18 +324,27 @@ export async function publicar(p: { id: string; name: string }, srcs: string[], 
       if (red === 'facebook' && !d.meta) throw new Error('Facebook no está conectado (Panel → Redes).');
       const r: { id: string; url?: string } = red === 'instagram' ? await instagram(await cuentaInstagram(d), fotos, texto) : red === 'facebook' ? await facebook(d.meta!, fotos, texto) : await tiktok(fotos, p.name, texto);
       out.push({ red, ok: true, url: r.url, nota: red === 'tiktok' ? 'Llega como borrador a la app de TikTok: ábrela y confirma la publicación.' : undefined });
-      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: true, id: r.id, url: r.url });
+      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: true, id: r.id, url: r.url, ...(opts.auto ? { auto: true } : {}) });
     } catch (e: any) {
       const error = e?.message || String(e);
       out.push({ red, ok: false, error });
-      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: false, error });
+      (d.publicaciones ||= []).push({ at: new Date().toISOString(), productId: p.id, producto: p.name, red, ok: false, error, ...(opts.auto ? { auto: true } : {}) });
     }
   }
-  const fresco = await leer();   // por si se renovó el token de TikTok mientras tanto
+  const fresco = await leer();   // por si se renovó el token de TikTok (o cambió la config) mientras tanto: se conserva lo demás
   fresco.publicaciones = (d.publicaciones || []).slice(-300);
   await guardar(fresco);
   return out;
 }
+
+export async function leerAuto(): Promise<AutoCfg> { return { ...AUTO_POR_DEFECTO, ...((await leer()).auto || {}) }; }
+export async function guardarAuto(cambios: Partial<AutoCfg>): Promise<AutoCfg> {
+  const d = await leer();
+  d.auto = { ...AUTO_POR_DEFECTO, ...(d.auto || {}), ...cambios };
+  await guardar(d);
+  return d.auto;
+}
+export async function todasPublicaciones(): Promise<Publicacion[]> { return (await leer()).publicaciones || []; }
 
 export async function publicacionesDe(productId: string) {
   return ((await leer()).publicaciones || []).filter((x) => x.productId === productId).slice(-10).reverse();

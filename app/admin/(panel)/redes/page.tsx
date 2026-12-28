@@ -1,6 +1,10 @@
-import { estadoRedes, renovarInstagram } from '@/lib/redes';
+import { estadoRedes, renovarInstagram, leerAuto } from '@/lib/redes';
+import { siguientePrenda, candidatas, fotosDe, nombreDia, ahoraMadrid } from '@/lib/auto-redes';
+import { iaConfigurada } from '@/lib/ia';
+import { productImg } from '@/lib/data';
 import { siteUrl } from '@/lib/seo';
-import { desconectarRed } from './actions';
+import { desconectarRed, guardarAutomatico, elegirSiguiente, saltarPrenda, restablecerExcluidas, publicarAhora } from './actions';
+import BotonEnviar from '@/components/admin/BotonEnviar';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Redes sociales · Panel EUREKA' };
@@ -8,16 +12,86 @@ export const metadata = { title: 'Redes sociales · Panel EUREKA' };
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 const NOMBRE = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' } as const;
 
-export default async function RedesPage({ searchParams }: { searchParams: { ok?: string; err?: string; aviso?: string } }) {
+export default async function RedesPage({ searchParams }: { searchParams: { ok?: string; err?: string; aviso?: string; hecho?: string; fallo?: string } }) {
   await renovarInstagram();
   const e = await estadoRedes();
+  const auto = await leerAuto();
+  const [prox, lista] = await Promise.all([siguientePrenda(auto), candidatas(auto)]);
+  const hoy = ahoraMadrid();
+  const conectadas = { instagram: !!e.instagram && !e.instagram.caducada, tiktok: !!e.tiktok && !e.tiktok.caducada };
+  const proxDia = (() => {
+    if (!auto.activo || !auto.dias.length) return null;
+    for (let i = 0; i < 8; i++) {
+      const d = ((hoy.dia - 1 + i) % 7) + 1;
+      if (!auto.dias.includes(d)) continue;
+      if (i === 0 && (auto.ultimoDia === hoy.fecha || hoy.hora > 22)) continue;
+      return i === 0 ? (hoy.hora >= auto.hora ? 'hoy, en unos minutos' : `hoy a las ${auto.hora}:00`) : i === 1 ? `mañana a las ${auto.hora}:00` : `el ${nombreDia(d)} a las ${auto.hora}:00`;
+    }
+    return null;
+  })();
   const base = siteUrl();
   return (
     <>
-      <div className="adm-h"><div><h1>Redes sociales</h1><p>Conecta las cuentas una vez y publica cada prenda en Instagram y TikTok desde su ficha («Publicar en redes»).</p></div></div>
-      {searchParams.ok && <div className="adm-ok">✓ {searchParams.ok === 'meta' ? 'Facebook conectado.' : searchParams.ok === 'instagram' ? 'Instagram conectado.' : 'TikTok conectado.'}</div>}
+      <div className="adm-h"><div><h1>Redes sociales</h1><p>Conecta las cuentas una vez. Cada día la web publica sola una prenda (apartado «Publicación automática»); también puedes publicar una concreta desde su ficha, en «Publicar en redes».</p></div></div>
+      {searchParams.ok && <div className="adm-ok">✓ {searchParams.ok === 'meta' ? 'Facebook conectado.' : searchParams.ok === 'instagram' ? 'Instagram conectado.' : searchParams.ok === 'auto' ? 'Publicación automática guardada.' : 'TikTok conectado.'}</div>}
+      {searchParams.hecho && <div className="adm-ok">✓ {searchParams.hecho}</div>}
+      {searchParams.fallo && <div className="adm-tag warn" style={{ display: 'block', padding: '10px 14px', marginBottom: 14 }}>{searchParams.fallo}</div>}
       {searchParams.aviso && <div className="adm-tag warn" style={{ display: 'block', padding: '10px 14px', marginBottom: 14 }}>{searchParams.aviso}</div>}
       {searchParams.err && <div className="adm-tag warn" style={{ display: 'block', padding: '10px 14px', marginBottom: 14 }}>No se ha podido conectar: {searchParams.err}</div>}
+
+      <section className="adm-card auto-redes" id="auto">
+        <h2>🤖 Publicación automática</h2>
+        <p className="adm-help">
+          {auto.activo
+            ? <>Activada. {proxDia ? <>Próxima publicación: <b>{proxDia}</b>.</> : 'No hay ningún día marcado.'} Elige la prenda sola (primero las novedades que aún no han salido; luego va rotando) y {iaConfigurada() ? 'la IA escribe el texto mirando las fotos' : <>escribe el texto con una plantilla (con <code>ANTHROPIC_API_KEY</code> lo escribiría la IA mirando las fotos)</>}. Te llega un email con el enlace.</>
+            : 'Desactivada. Actívala y la web publicará sola una prenda al día en Instagram (y dejará el borrador listo en TikTok).'}
+        </p>
+        <form action={guardarAutomatico} className="auto-form">
+          <label className="auto-on"><input type="checkbox" name="activo" defaultChecked={auto.activo} /> <b>Publicar sola cada día</b></label>
+          <label>A las
+            <select name="hora" defaultValue={auto.hora}>{Array.from({ length: 14 }, (_, i) => i + 8).map((h) => <option key={h} value={h}>{h}:00</option>)}</select>
+          </label>
+          <fieldset><legend>Días</legend>
+            {[1, 2, 3, 4, 5, 6, 7].map((d) => <label key={d}><input type="checkbox" name="dias" value={d} defaultChecked={auto.dias.includes(d)} /> {nombreDia(d).slice(0, 3)}</label>)}
+          </fieldset>
+          <fieldset><legend>Dónde</legend>
+            <label><input type="checkbox" name="redes" value="instagram" defaultChecked={auto.redes.includes('instagram')} /> Instagram{!conectadas.instagram && <small> (sin conectar)</small>}</label>
+            <label><input type="checkbox" name="redes" value="tiktok" defaultChecked={auto.redes.includes('tiktok')} /> TikTok <small>{conectadas.tiktok ? '(borrador: se confirma en la app)' : '(sin conectar)'}</small></label>
+          </fieldset>
+          <button className="btn-sm gold">Guardar</button>
+        </form>
+
+        <div className="auto-prox">
+          <h3>Próxima prenda</h3>
+          {prox ? (
+            <div className="auto-prenda">
+              <img src={productImg(fotosDe(prox)[0], 160, 200)} alt="" />
+              <div>
+                <b>{prox.name}</b> · {(prox.price / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+                <p className="adm-help">{fotosDe(prox).length} foto(s){auto.siguiente === prox.id ? ' · elegida por ti' : ''}. <a href={`/admin/productos/${prox.id}`}>Ver ficha</a></p>
+                <div className="redes-btns">
+                  <form action={publicarAhora}><BotonEnviar className="btn-sm gold" pendiente="Publicando… (hasta 1 min)">Publicar ahora</BotonEnviar></form>
+                  <form action={saltarPrenda.bind(null, prox.id)}><button className="btn-sm ghost" title="No publicar esta prenda en automático">Saltar esta prenda</button></form>
+                </div>
+              </div>
+            </div>
+          ) : <p className="adm-help">No hay prendas para publicar: necesitan foto subida, precio y stock.</p>}
+          {lista.length > 1 && (
+            <form action={elegirSiguiente} className="auto-elegir">
+              <label>Elegir otra para la próxima
+                <select name="id" defaultValue={auto.siguiente || ''}>
+                  <option value="">— que la elija la web —</option>
+                  {lista.slice().sort((a, b) => a.name.localeCompare(b.name, 'es')).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <button className="btn-sm ghost">Elegir</button>
+            </form>
+          )}
+          {(auto.excluidos?.length || 0) > 0 && (
+            <form action={restablecerExcluidas}><p className="adm-help">{auto.excluidos!.length} prenda(s) saltadas no salen en automático. <button className="linklike">Volver a incluirlas</button></p></form>
+          )}
+        </div>
+      </section>
 
       <div className="redes-grid">
         <section className="adm-card">
@@ -93,7 +167,7 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
             {e.publicaciones.map((x, i) => (
               <tr key={i}>
                 <td>{fecha(x.at)}</td>
-                <td><a href={`/admin/productos/${x.productId}`}>{x.producto}</a></td>
+                <td><a href={`/admin/productos/${x.productId}`}>{x.producto}</a>{x.auto && <small className="adm-help" title="Publicación automática"> 🤖</small>}</td>
                 <td>{NOMBRE[x.red]}</td>
                 <td>{x.ok ? (x.url ? <a href={x.url} target="_blank" rel="noopener noreferrer">✓ Ver</a> : '✓') : <span className="adm-err">✗ {x.error}</span>}</td>
               </tr>
