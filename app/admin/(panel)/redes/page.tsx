@@ -25,10 +25,10 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
           {e.instagram ? (
             <>
               <p>✓ Cuenta: <b>@{e.instagram.usuario}</b>{e.instagram.caducada ? ' — la conexión ha caducado, vuelve a conectar' : ''}</p>
-              <p className="adm-help">Conectado el {fecha(e.instagram.conectado)}{e.instagram.via === 'facebook' ? ' (a través de la página de Facebook)' : ''}. Se publica directamente en el perfil.</p>
+              <p className="adm-help">Conectado el {fecha(e.instagram.conectado)}{e.instagram.via === 'facebook' ? ' (a través de la página de Facebook)' : e.instagram.via === 'unificado' ? ' (inicio de sesión de Meta)' : ''}. Se publica directamente en el perfil.</p>
               <div className="redes-btns">
                 <a className="btn-sm ghost" href={e.instagram.via === 'facebook' ? '/admin/redes/meta/conectar' : '/admin/redes/instagram/conectar'}>Volver a conectar</a>
-                {e.instagram.via === 'instagram' && <form action={desconectarRed.bind(null, 'instagram')}><button className="btn-sm ghost">Desconectar</button></form>}
+                {e.instagram.via !== 'facebook' && <form action={desconectarRed.bind(null, 'instagram')}><button className="btn-sm ghost">Desconectar</button></form>}
               </div>
             </>
           ) : e.instagramApp ? (
@@ -37,7 +37,7 @@ export default async function RedesPage({ searchParams }: { searchParams: { ok?:
               <a className="btn-sm gold" href="/admin/redes/instagram/conectar">Conectar con Instagram</a>
             </>
           ) : (
-            <p className="adm-help">Falta crear la app en Meta y poner <code>INSTAGRAM_APP_ID</code> e <code>INSTAGRAM_APP_SECRET</code> en el .env del servidor. Dirección de vuelta que hay que darle a Meta: <code>{base}/admin/redes/instagram/callback</code></p>
+            <p className="adm-help">Falta poner en el .env del servidor <code>META_APP_ID</code>, <code>META_APP_SECRET</code> y <code>META_IG_CONFIG_ID</code> (app de Meta con «Unified login»). Dirección de vuelta que hay que darle a Meta: <code>{base}/admin/redes/instagram/callback</code></p>
           )}
         </section>
 

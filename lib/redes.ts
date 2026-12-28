@@ -1,7 +1,10 @@
 // Publicar una prenda en Instagram, TikTok (y Facebook, opcional) desde el panel.
-// - Instagram (lo normal): «Conectar con Instagram» = inicio de sesión de Instagram para empresas. No hace falta
-//   página de Facebook. Token de 60 días que la web renueva sola (al publicar y en la tarea periódica).
-//   .env: INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET (Meta → app → Instagram → «API setup with Instagram login»).
+// - Instagram (lo normal): «Conectar con Instagram». Dos formas, sin página de Facebook:
+//   · Inicio de sesión UNIFICADO (lo que Meta recomienda desde 2026): .env META_APP_ID, META_APP_SECRET y
+//     META_IG_CONFIG_ID (Meta → app → Casos de uso → Instagram → Personalizar → «API setup with Unified login»
+//     → configuración → el config_id de la Login URL). Publica por graph.facebook.com.
+//   · Inicio de sesión de Instagram (apps antiguas): INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET. Token de 60 días
+//     que la web renueva sola.
 // - Facebook (opcional, a través de la página): META_APP_ID y META_APP_SECRET; si la página tiene Instagram
 //   vinculado también sirve para Instagram.
 // - TikTok: Content Posting API en modo borrador (MEDIA_UPLOAD): la publicación llega a la bandeja de la app
@@ -20,7 +23,8 @@ const TIKTOK_API = () => process.env.TIKTOK_API_BASE || 'https://open.tiktokapis
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Meta = { pageId: string; pageName: string; pageToken: string; igId?: string; igUser?: string; conectado: string };
-type Insta = { igId: string; usuario: string; token: string; expira: number; renovado: number; conectado: string };
+// expira = 0: el token no caduca (o Meta no dijo cuándo). via: 'unificado' (graph.facebook.com) o 'instagram' (graph.instagram.com)
+type Insta = { igId: string; usuario: string; token: string; expira: number; renovado: number; conectado: string; via?: 'instagram' | 'unificado' };
 type TikTok = { accessToken: string; refreshToken: string; expira: number; refreshExpira: number; openId: string; nombre?: string; conectado: string };
 export type Publicacion = { at: string; productId: string; producto: string; red: 'instagram' | 'facebook' | 'tiktok'; ok: boolean; id?: string; url?: string; error?: string };
 type Datos = { instagram?: Insta; meta?: Meta; tiktok?: TikTok; publicaciones?: Publicacion[] };
@@ -35,8 +39,10 @@ async function guardar(d: Datos) {
   await fs.rename(tmp, FILE);
 }
 
-export const instagramApp = () => !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
-export const metaApp = () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET);
+export const unificadoApp = () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET && process.env.META_IG_CONFIG_ID);
+export const instagramApp = () => unificadoApp() || !!(process.env.INSTAGRAM_APP_ID && process.env.INSTAGRAM_APP_SECRET);
+// Facebook (página) solo si se ha configurado Meta para eso y no para el inicio unificado de Instagram
+export const metaApp = () => !!(process.env.META_APP_ID && process.env.META_APP_SECRET) && !process.env.META_IG_CONFIG_ID;
 export const tiktokApp = () => !!(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET);
 
 export async function estadoRedes() {
@@ -45,8 +51,8 @@ export async function estadoRedes() {
     instagramApp: instagramApp(), metaApp: metaApp(), tiktokApp: tiktokApp(),
     facebook: d.meta ? { pagina: d.meta.pageName, conectado: d.meta.conectado } : null,
     instagram: d.instagram
-      ? { usuario: d.instagram.usuario, conectado: d.instagram.conectado, via: 'instagram' as const, caducada: d.instagram.expira < Date.now() }
-      : d.meta?.igId ? { usuario: d.meta.igUser || d.meta.igId, conectado: d.meta.conectado, via: 'facebook' as const, caducada: false } : null,
+      ? { usuario: d.instagram.usuario, conectado: d.instagram.conectado, via: (d.instagram.via || 'instagram') as 'instagram' | 'unificado' | 'facebook', caducada: d.instagram.expira > 0 && d.instagram.expira < Date.now() }
+      : d.meta?.igId ? { usuario: d.meta.igUser || d.meta.igId, conectado: d.meta.conectado, via: 'facebook' as 'instagram' | 'unificado' | 'facebook', caducada: false } : null,
     tiktok: d.tiktok ? { nombre: d.tiktok.nombre || 'cuenta conectada', conectado: d.tiktok.conectado, caducada: d.tiktok.refreshExpira < Date.now() } : null,
     publicaciones: (d.publicaciones || []).slice(-60).reverse(),
   };
@@ -84,6 +90,28 @@ export async function conectarMeta(code: string, redirect: string): Promise<{ ok
     d.meta = { pageId: p.id, pageName: p.name, pageToken: p.access_token, igId: p.instagram_business_account?.id, igUser: p.instagram_business_account?.username, conectado: new Date().toISOString() };
     await guardar(d);
     return { ok: true, aviso: p.instagram_business_account ? undefined : 'La página no tiene un Instagram profesional vinculado: solo se publicará en Facebook.' };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e) };
+  }
+}
+
+/* ------------------------------ Instagram: inicio de sesión unificado ------------------------------ */
+export const urlConectarUnificado = (redirect: string, state: string) =>
+  `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v25.0'}/dialog/oauth?` + new URLSearchParams({
+    client_id: process.env.META_APP_ID || '', config_id: process.env.META_IG_CONFIG_ID || '', redirect_uri: redirect, response_type: 'code', state,
+  });
+
+export async function conectarUnificado(code: string, redirect: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const t = await graph('/oauth/access_token', { client_id: process.env.META_APP_ID!, client_secret: process.env.META_APP_SECRET!, redirect_uri: redirect, code });
+    const cuentas = await graph('/me/assigned_instagram_accounts', { fields: 'id,username', access_token: t.access_token });
+    const ig = (cuentas.data || [])[0];
+    if (!ig?.id) throw new Error('No has elegido ninguna cuenta de Instagram al conectar (o no es profesional). Vuelve a conectar y marca la de EUREKA.');
+    const d = await leer();
+    const ahora = Date.now();
+    d.instagram = { igId: String(ig.id), usuario: ig.username || String(ig.id), token: t.access_token, expira: Number(t.expires_in) > 0 ? ahora + Number(t.expires_in) * 1000 : 0, renovado: ahora, conectado: new Date().toISOString(), via: 'unificado' };
+    await guardar(d);
+    return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message || String(e) };
   }
@@ -129,7 +157,7 @@ export async function conectarInstagram(code: string, redirect: string): Promise
 export async function renovarInstagram(forzar = false): Promise<void> {
   const d = await leer();
   const ig = d.instagram;
-  if (!ig || ig.expira < Date.now()) return;
+  if (!ig || ig.via === 'unificado' || (ig.expira > 0 && ig.expira < Date.now())) return;
   if (!forzar && Date.now() - ig.renovado < 7 * 86_400_000) return;
   if (Date.now() - ig.renovado < 86_400_000) return;
   try {
@@ -205,7 +233,8 @@ async function igApi(ruta: string, params: Record<string, string> = {}, method: 
 }
 async function cuentaInstagram(d: Datos): Promise<Cuenta> {
   if (d.instagram) {
-    if (d.instagram.expira < Date.now()) throw new Error('La conexión con Instagram ha caducado: vuelve a conectarla en Panel → Redes.');
+    if (d.instagram.expira > 0 && d.instagram.expira < Date.now()) throw new Error('La conexión con Instagram ha caducado: vuelve a conectarla en Panel → Redes.');
+    if (d.instagram.via === 'unificado') return { igId: d.instagram.igId, token: d.instagram.token, api: graph };
     await renovarInstagram();
     const ig = (await leer()).instagram || d.instagram;
     return { igId: ig.igId, token: ig.token, api: igApi };
