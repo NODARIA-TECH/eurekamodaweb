@@ -1346,3 +1346,7 @@ textarea.ia-nuevo{box-shadow:0 0 0 3px rgba(194,160,83,.45);transition:box-shado
 .auto-look{display:grid;grid-template-columns:repeat(2,40px);gap:3px}
 .auto-look img{width:40px;height:50px;object-fit:cover;border-radius:6px;border:1px solid var(--hair)}
 @media(max-width:700px){.sc-prendas{grid-template-columns:1fr 1fr}.cc-mini img,.cc-mini video{width:84px;height:105px}}
+
+/* ===== Panel → Mantenimiento ===== */
+.mnt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.mnt-cuota b{font-size:1.5rem;font-weight:600}

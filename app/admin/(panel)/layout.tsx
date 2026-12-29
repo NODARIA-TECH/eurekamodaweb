@@ -5,6 +5,7 @@ import { configIssues } from '@/lib/security-check';
 import { asegurarBorradorDeHoy } from '@/lib/diario';
 import { listShopProducts, listCategories } from '@/lib/store';
 import { esperando } from '@/lib/bandeja';
+import { mantenimientoConfigurado } from '@/lib/mantenimiento';
 
 export const metadata = { title: 'Panel · EUREKA', robots: { index: false, follow: false } };
 
@@ -34,6 +35,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <Link href="/admin/clientes">Clientes</Link>
           <Link href="/admin/diario">Diario{diaPendiente && <span className="adm-dot" title="Hay una entrada para revisar y publicar" />}</Link>
           <Link href="/admin/boletin">Boletín</Link>
+          {mantenimientoConfigurado() && <Link href="/admin/mantenimiento">Mantenimiento</Link>}
           <Link href="/admin/diagnostico">Diagnóstico</Link>
         </nav>
         <div className="bottom">

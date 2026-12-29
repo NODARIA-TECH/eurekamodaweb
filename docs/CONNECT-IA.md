@@ -44,6 +44,16 @@ Cómo funciona:
 - Si la clienta dejó email o teléfono en el chat, salen como botones (email / WhatsApp) por si ya se fue de la web.
 - Los avisos de Connect IA llegan firmados (HMAC con la huella de la clave): la web rechaza cualquier aviso sin firma válida.
 
+## 5. Página «Mantenimiento» en el panel de EUREKA
+
+Mónica activa y paga la cuota mensual de Nodaria desde `/admin/mantenimiento`. Cobra la cuenta de Stripe de **Nodaria** (en Connect IA), no la de la tienda.
+
+1. **Connect IA → Cobros → Nuevo plan**: cliente «EUREKA», importe con IVA incluido, fecha del primer cobro tras los meses gratis y página de vuelta `https://eurekamoda.com/admin/mantenimiento`.
+2. **Crear clave** y cópiala (empieza por `mnt_`; solo se enseña una vez).
+3. En `/var/www/eureka-web/.env`: `CONNECT_MNT_TOKEN=mnt_…` y `pm2 restart eureka-web --update-env`.
+
+Sin la clave, el enlace no sale en el menú. Si un cobro falla o Connect IA no responde, la tienda sigue funcionando igual.
+
 ## Qué llega a Connect IA (señales)
 | Evento | Número | Etiqueta |
 |---|---|---|
